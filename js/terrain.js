@@ -155,8 +155,6 @@ export class Terrain {
     // canvas row 0 = north (three.js z minimum)
     const tx = x => (x - this.x0) / W * size, ty = y => (this.y1 - y) / H * size;
     ctx.fillStyle = 'rgb(0,90,0)'; ctx.fillRect(0, 0, size, size);                    // hills: scrub & some grass
-    ctx.fillStyle = 'rgb(0,150,40)';
-    ctx.fillRect(tx(AREA.xmin), ty(AREA.ymax), tx(AREA.xmax) - tx(AREA.xmin), ty(AREA.ymin) - ty(AREA.ymax));
     const fill = (a, col) => {
       ctx.fillStyle = col; ctx.beginPath();
       const ring = (p) => p.forEach(([x, y], k) => k ? ctx.lineTo(tx(x), ty(y)) : ctx.moveTo(tx(x), ty(y)));
@@ -277,7 +275,7 @@ W *= 1.0 - wR;
 float tot = max(0.001, W.x + W.y + W.z + W.w + wR);
 W /= tot; wR /= tot;
 float under = smoothstep(0.3, -1.5, vWPos.y);
-vec3 cS = tri(tSand, vWPos.xz, ${f(S.sand)}), cG = tri(tGrass, vWPos.xz, ${f(S.grass)}), cP = tri(tPave, vWPos.xz, ${f(S.sidewalk)});
+vec3 cS = tri(tSand, vWPos.xz, ${f(S.sand)}), cG = tri(tGrass, vWPos.xz, ${f(S.grass)}) * vec3(0.86, 1.0, 0.8), cP = tri(tPave, vWPos.xz, ${f(S.sidewalk)});
 vec3 cF = tri(tForest, vWPos.xz, ${f(S.forest)}) * vec3(0.72, 0.84, 0.66), cR = tri(tRock, vWPos.xz, ${f(S.rock)});
 // height-based blending: surfaces meet with crisp, natural borders instead of a muddy mix
 vec3 L3 = vec3(0.333);

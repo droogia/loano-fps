@@ -35,6 +35,7 @@ export async function clearCache() {
 }
 
 let rawOSM = null;
+export let demSource = 'flat';
 export const getRawOSM = () => rawOSM;
 
 // status(msg) reports progress. Order: ?mock -> data/loano-osm.json -> cache -> Overpass mirrors.
@@ -94,7 +95,7 @@ function loadImg(url) {
 export async function loadDEM(south, west, north, east, status) {
   const prm = new URLSearchParams(location.search);
   if (prm.has('flat')) return null;
-  if (prm.has('mock')) {
+  if (prm.has('mock') && !prm.has('realdem')) {
     // synthetic hills for the test map (see tools/make_mock.py)
     return (lat, lon) => {
       const [x, y] = project(lat, lon);
@@ -103,6 +104,34 @@ export async function loadDEM(south, west, north, east, status) {
       return 1.5 + d * 0.01 + Math.max(0, d - 750) * 0.22 + 12 * Math.sin(x / 210) * Math.min(1, Math.max(0, d - 700) / 300);
     };
   }
+  // 1. bundled high-resolution DEM (TINITALY 10 m, see tools/make_dem.py)
+  try {
+    const meta = await (await fetch('data/dem.json', { cache: 'no-cache' })).json();
+    const blob = await (await fetch('data/dem.png', { cache: 'no-cache' })).blob();
+    const bmp = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+    status('Reading the elevation model…');
+    const cv = document.createElement('canvas'); cv.width = bmp.width; cv.height = bmp.height;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(bmp, 0, 0);
+    const d = ctx.getImageData(0, 0, bmp.width, bmp.height).data;
+    const { x0, y0, cell, nx, ny } = meta;
+    const hg = new Float32Array(nx * ny);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const k = ((ny - 1 - j) * nx + i) * 4;           // image row 0 = north
+      hg[j * nx + i] = d[k] * 256 + d[k + 1] + d[k + 2] / 256 - 32768;
+    }
+    demSource = meta.source;
+    return (lat, lon) => {
+      const [x, y] = project(lat, lon);
+      const fx = (x - x0) / cell, fy = (y - y0) / cell;
+      const i = Math.max(0, Math.min(nx - 2, Math.floor(fx))), j = Math.max(0, Math.min(ny - 2, Math.floor(fy)));
+      const ax = Math.min(1, Math.max(0, fx - i)), ay = Math.min(1, Math.max(0, fy - j));
+      const k = j * nx + i;
+      return (hg[k] * (1 - ax) + hg[k + 1] * ax) * (1 - ay) + (hg[k + nx] * (1 - ax) + hg[k + nx + 1] * ax) * ay;
+    };
+  } catch (e) { console.info('no bundled DEM, using AWS terrain tiles'); }
+  // 2. AWS terrain tiles (~30 m), fetched live
+  demSource = 'AWS Terrain Tiles';
   const z = DEM_ZOOM;
   const x0 = Math.floor(lon2tile(west, z)), x1 = Math.floor(lon2tile(east, z));
   const y0 = Math.floor(lat2tile(north, z)), y1 = Math.floor(lat2tile(south, z));

@@ -8,7 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 import { VERSION, QUALITY, SPEEDS, SPAWN, BBOX, TERRAIN_MARGIN } from './config.js';
 import { parseOSM, project, unproject, AREA } from './geo.js';
-import { loadOSM, loadDEM, getRawOSM, clearCache } from './data.js';
+import { loadOSM, loadDEM, getRawOSM, clearCache, demSource } from './data.js';
 import { loadAll, TEXTURES, setAnisotropy, loadCredits, applyScales, SCALE } from './assets.js';
 import { Terrain, terrainMaterial } from './terrain.js';
 import { prepareBuildings, buildBuildingMeshes, buildingMaterials, collisionEdges } from './buildings.js';
@@ -185,7 +185,9 @@ async function start() {
   $('set-sky').onchange = (e) => { settings.sky = e.target.value; env.setMode(settings.sky, settings.time); skyUI(); save(); };
   // credits
   const cr = [];
-  cr.push('<h3>Geography</h3><p>Map: © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a>, ODbL 1.0. Elevation: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank">AWS Terrain Tiles</a> (Mapzen; SRTM, EU-DEM and others).</p>');
+  cr.push('<h3>Geography</h3><p>Map: © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a>, ODbL 1.0. Elevation: ' + (demSource.startsWith('TINITALY')
+    ? 'Tarquini S., Isola I., Favalli M., Battistini A., Dotta G. (2023). <a href="https://doi.org/10.13127/tinitaly/1.1" target="_blank">TINITALY 1.1</a>, INGV, 10 m DEM, CC BY 4.0. Resampled to the game grid.'
+    : '<a href="https://registry.opendata.aws/terrain-tiles/" target="_blank">AWS Terrain Tiles</a> (Mapzen; SRTM, EU-DEM and others).') + '</p>');
   if (credits) {
     cr.push('<h3>Textures and sky</h3>');
     if (credits.sky) cr.push(`<p><a href="${credits.sky.url}" target="_blank">${credits.sky.name}</a> · ${credits.sky.authors.join(', ')} · CC0</p>`);

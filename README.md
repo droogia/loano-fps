@@ -9,7 +9,7 @@ Version **v0.1**: base structure, meaning rendering and navigation. Gamification
 ## What you get
 
 - **Real map.** Every street, footpath, building, beach, park, wood, pier and the railway comes from OpenStreetMap, projected in metres, so all proportions are true.
-- **Real terrain.** The elevation model is cut and filled where roads and buildings sit. Roads are level across their width and smoothed along their length, junctions share one height, and embankments blend back into the hillside. Footpaths become small walled terraces, like Ligurian *crêuze*. Building plots are levelled pads, and tunnels are left out.
+- **Real terrain.** The elevation model is INGV's TINITALY 10 m DEM, bundled in `data/dem.png` (the free 30 m AWS terrain tiles are the fallback). It is cut and filled where roads and buildings sit. Roads are level across their width and smoothed along their length, junctions share one height, and embankments blend back into the hillside. Footpaths become small walled terraces, like Ligurian *crêuze*. Building plots are levelled pads, and tunnels are left out.
 - **Buildings.** Footprints are extruded to the mapped height or number of floors. Where neither is mapped, a plausible height is chosen by building type. Facades use eight Ligurian palettes (ochre, salmon, Ligurian red, pale yellow, orange, pastel pink with trompe-l'oeil frames, plus two modern apartment blocks). They have shutters, cornices, balconies, shop fronts with awnings and arched doors, all with normal and roughness maps over real plaster. Roofs are hipped terracotta or slate, or flat terraces.
 - **Seafront.** Palms along the promenade, beach clubs (rows of umbrellas and loungers, one colour per club), and boats moored stern-to along the marina piers.
 - **Realistic rendering.** Physically based materials, a photographic sky with real clouds (HDRI) and image-based lighting, soft sun shadows, filmic tone mapping and bloom. On High quality there is also ambient occlusion. The sea is turquoise in the shallows, with foam at the shoreline. A Dynamic sky mode adds a time-of-day slider instead of the photo sky.
@@ -57,6 +57,7 @@ URL options: `?q=low|medium|high` sets quality, `?refresh` re-downloads the map,
 | `textures/` | all textures; `credits.json` lists the photo ones and their real-world size |
 | `tools/gen_textures.py` | generates facades, foliage, water and the fallback textures (`python3 tools/gen_textures.py`) |
 | `tools/import_polyhaven.py` | downloads the CC0 Poly Haven textures and sky into `textures/` |
+| `tools/make_dem.py` | builds `data/dem.png` / `data/dem.json` from TINITALY tile w48540 |
 | `tools/make_mock.py` | writes `data/mock-osm.json`, the offline test map |
 
 Any texture can be replaced by your own photo with the same file name (for example a facade shot in Loano). Photo textures need their size in metres in `textures/credits.json`.
@@ -66,10 +67,11 @@ Run it locally through a web server, not as `file://`, for example `python -m ht
 ## Credits
 
 - Map data © OpenStreetMap contributors, ODbL 1.0
-- Elevation: AWS Terrain Tiles (Mapzen; SRTM, EU-DEM and others)
+- Elevation: Tarquini S., Isola I., Favalli M., Battistini A., Dotta G. (2023). TINITALY 1.1, INGV, https://doi.org/10.13127/tinitaly/1.1, CC BY 4.0 (fallback: AWS Terrain Tiles)
 - Textures and sky: Poly Haven, CC0 (full list in the in-game Credits and `textures/credits.json`)
 - three.js (MIT)
 
 ## Version history
 
+- **v0.1**: TINITALY 10 m elevation bundled.
 - **v0.1**: base structure, which covers rendering of terrain, roads, buildings, beach, harbour and vegetation, plus navigation (walk, run, six driving speeds, fly), twin sticks, gamepad, minimap and full map.
