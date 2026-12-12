@@ -1,0 +1,263 @@
+// Loano FPS - main
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+import { VERSION, QUALITY, SPEEDS, SPAWN, BBOX, TERRAIN_MARGIN } from './config.js';
+import { parseOSM, project, unproject, AREA } from './geo.js';
+import { loadOSM, loadDEM, getRawOSM, clearCache } from './data.js';
+import { loadAll, TEXTURES, setAnisotropy, loadCredits, applyScales, SCALE } from './assets.js';
+import { Terrain, terrainMaterial } from './terrain.js';
+import { prepareBuildings, buildBuildingMeshes, buildingMaterials, collisionEdges } from './buildings.js';
+import { buildRoads, roadMaterials } from './roads.js';
+import { buildProps } from './props.js';
+import { Environment, createSea } from './environment.js';
+import { Player, Input } from './player.js';
+import { Minimap } from './minimap.js';
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const settings = Object.assign({ quality: 'medium', time: 18.0, sky: 'photo', sticks: true, sens: 1, invertY: false, fov: 70 },
+  JSON.parse(localStorage.getItem('loano-fps-settings') || '{}'));
+if (params.get('q') && QUALITY[params.get('q')]) settings.quality = params.get('q');
+const save = () => localStorage.setItem('loano-fps-settings', JSON.stringify(settings));
+const Q = QUALITY[settings.quality];
+
+const status = (msg, frac) => {
+  $('load-status').textContent = msg;
+  if (frac !== undefined) $('load-bar').style.width = Math.round(frac * 100) + '%';
+};
+const tick = () => new Promise(r => setTimeout(r, 0));
+$('version').textContent = VERSION;
+
+async function start() {
+  // ---------------------------------------------------------- renderer
+  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pixelRatio));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.shadowMap.enabled = Q.shadows;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  $('view').appendChild(renderer.domElement);
+  setAnisotropy(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(settings.fov, innerWidth / innerHeight, 0.4, 20000);
+
+  // ---------------------------------------------------------- data
+  status('Loading textures…', 0.02);
+  const texP = loadAll(TEXTURES, (m) => status(m));
+  const osmP = loadOSM((m) => status(m, 0.08));
+  const [s0, w0] = unproject(AREA.ymin - TERRAIN_MARGIN, AREA.xmin - TERRAIN_MARGIN);
+  const [n0, e0] = unproject(AREA.ymax + TERRAIN_MARGIN, AREA.xmax + TERRAIN_MARGIN);
+  const demP = loadDEM(s0, w0, n0, e0, (m) => status(m));
+  const [TX, osmRes, dem, credits] = await Promise.all([texP, osmP, demP, loadCredits()]);
+  applyScales(TX);
+  status(`Building the town (map from ${osmRes.source})…`, 0.3); await tick();
+  const osm = parseOSM(osmRes.json);
+
+  // ---------------------------------------------------------- world
+  const T = new Terrain(Q.terrainCell);
+  T.buildBase(dem, osm.coastChains, (m) => status(m, 0.35)); await tick();
+  status('Levelling building plots…', 0.42); await tick();
+  const blds = prepareBuildings(osm, T);
+  status('Grading roads (cut and fill)…', 0.5); await tick();
+  const roads = buildRoads(osm, T);
+  T.applyStamps();
+  status('Shaping the terrain…', 0.58); await tick();
+  const splat = T.buildSplat(osm.areas);
+  const ext = T.extentUniform();
+  const terrain = T.buildMesh(terrainMaterial(TX, splat, ext, SCALE));
+  scene.add(terrain);
+  status('Raising the buildings…', 0.66); await tick();
+  const bMats = buildingMaterials(TX);
+  const bB = buildBuildingMeshes(blds, T);
+  for (const m of bB.meshes(bMats)) scene.add(m);
+  status('Paving the streets…', 0.74); await tick();
+  const rr = roads.build();
+  for (const m of rr.B.meshes(roadMaterials(TX), { cast: false })) scene.add(m);
+  status('Planting palms and opening the beach clubs…', 0.82); await tick();
+  const props = buildProps(osm, T, roads, blds, TX, Q);
+  scene.add(props);
+
+  const env = new Environment(renderer, scene, Q);
+  status('Loading the sky…', 0.88);
+  if (credits && credits.sky) await env.loadPhotoSky('textures/' + credits.sky.file, credits.sky);
+  env.setMode(settings.sky, settings.time);
+  const sea = createSea(TX, T.depthTexture(), ext, env);
+  scene.add(sea);
+
+  // ---------------------------------------------------------- post-processing
+  const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: Q.antialias ? 4 : 0 });
+  const composer = new EffectComposer(renderer, rt);
+  composer.setPixelRatio(renderer.getPixelRatio());
+  composer.addPass(new RenderPass(scene, camera));
+  let gtao = null;
+  if (settings.quality === 'high') {
+    gtao = new GTAOPass(scene, camera, innerWidth, innerHeight);
+    gtao.updateGtaoMaterial({ radius: 1.2, distanceExponent: 1.5, thickness: 2, scale: 1, samples: 12 });
+    gtao.blendIntensity = 0.85;
+    composer.addPass(gtao);
+  }
+  if (settings.quality !== 'low') composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.14, 0.5, 0.92));
+  composer.addPass(new OutputPass());
+
+  // ---------------------------------------------------------- player
+  status('Almost there…', 0.92); await tick();
+  const player = new Player(camera, T, collisionEdges(blds), roads.ways, rr.named);
+  const ui = { stickMove: $('stick-move'), stickLook: $('stick-look') };
+  const input = new Input(renderer.domElement, ui);
+  input.sens = settings.sens; input.invertY = settings.invertY;
+  // spawn on the main road nearest to the seafront start point
+  const [sx, sy] = project(SPAWN.lat, SPAWN.lon);
+  let best = null, bd = Infinity;
+  for (const w of roads.ways) {
+    if (!w.S || w.rail || w.rank < 1) continue;
+    for (let i = 0; i < w.S.length - 1; i++) {
+      const d = Math.hypot(w.S[i].x - sx, w.S[i].y - sy);
+      if (d < bd) { bd = d; best = [w.S[i], w.S[i + 1]]; }
+    }
+  }
+  if (best && params.get('x') === null) {
+    player.teleport(best[0].x, best[0].y);
+    player.yaw = Math.atan2(-(best[1].x - best[0].x), best[1].y - best[0].y);
+  } else player.teleport(+params.get('x') || sx, +params.get('y') || sy);
+  if (params.get('yaw')) player.yaw = +params.get('yaw');
+  if (params.get('pitch')) player.pitch = +params.get('pitch');
+
+  const mini = new Minimap($('minimap'), $('bigmap-canvas'), T, osm, blds, roads.ways);
+
+  // ---------------------------------------------------------- UI
+  const speedBar = $('speeds');
+  SPEEDS.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.textContent = s.label; b.title = s.foot ? s.label + ' (on foot)' : `Drive at ${s.kmh} km/h`;
+    b.onclick = (e) => { e.stopPropagation(); setSpeed(i); };
+    speedBar.appendChild(b);
+  });
+  const setSpeed = (i) => {
+    if (i === '+') i = Math.min(SPEEDS.length - 1, player.speedIdx + 1);
+    else if (i === '-') i = Math.max(0, player.speedIdx - 1);
+    if (SPEEDS[player.speedIdx].foot !== SPEEDS[i].foot) player.vel = 0;
+    player.speedIdx = i;
+    [...speedBar.children].forEach((b, k) => b.classList.toggle('on', k === i));
+    $('mode').textContent = player.fly ? 'Flying' : SPEEDS[i].foot ? 'On foot' : 'Driving';
+  };
+  setSpeed(0);
+  input.onSpeed = setSpeed;
+  const toggleBig = (open) => {
+    mini.bigOpen = open === undefined ? !mini.bigOpen : open;
+    $('bigmap').classList.toggle('open', mini.bigOpen);
+    if (mini.bigOpen) { document.exitPointerLock && document.exitPointerLock(); mini.drawBig(player.x, player.y, player.yaw); }
+  };
+  input.onAction = (k) => {
+    if (k === 'KeyF') { player.fly = !player.fly; if (!player.fly) player.vz = 0; setSpeed(player.speedIdx); }
+    if (k === 'KeyM') toggleBig();
+    if (k === 'KeyH') $('help').classList.toggle('open');
+    if (k === 'KeyN') mini.northUp = !mini.northUp;
+    if (k === 'Escape') { toggleBig(false); $('help').classList.remove('open'); }
+  };
+  $('minimap').onclick = (e) => { e.stopPropagation(); toggleBig(true); };
+  $('bigmap-canvas').onclick = (e) => {
+    const [x, y] = mini.bigToWorld(e.clientX, e.clientY);
+    player.teleport(x, y); toggleBig(false);
+  };
+  $('bigmap-close').onclick = () => toggleBig(false);
+  $('zoom-in').onclick = (e) => { e.stopPropagation(); mini.zoom = Math.min(6, mini.zoom * 1.4); };
+  $('zoom-out').onclick = (e) => { e.stopPropagation(); mini.zoom = Math.max(0.4, mini.zoom / 1.4); };
+  $('btn-help').onclick = (e) => { e.stopPropagation(); $('help').classList.toggle('open'); };
+  $('help').onclick = () => $('help').classList.remove('open');
+  $('btn-settings').onclick = (e) => { e.stopPropagation(); $('settings').classList.toggle('open'); document.exitPointerLock && document.exitPointerLock(); };
+  // settings panel
+  const fmtTime = (t) => `${Math.floor(t)}:${String(Math.round((t % 1) * 60)).padStart(2, '0')}`;
+  $('set-time').value = settings.time; $('set-time-v').textContent = fmtTime(settings.time);
+  let timeTimer = 0;
+  $('set-time').oninput = (e) => {
+    settings.time = +e.target.value; $('set-time-v').textContent = fmtTime(settings.time);
+    clearTimeout(timeTimer); timeTimer = setTimeout(() => { if (settings.sky !== 'photo') env.setTime(settings.time); save(); }, 60);
+  };
+  $('set-sky').value = env.photo ? settings.sky : 'dynamic';
+  if (!env.photo) $('set-sky').disabled = true;
+  const skyUI = () => { $('time-row').style.opacity = settings.sky === 'photo' && env.photo ? 0.4 : 1; $('set-time').disabled = settings.sky === 'photo' && !!env.photo; };
+  skyUI();
+  $('set-sky').onchange = (e) => { settings.sky = e.target.value; env.setMode(settings.sky, settings.time); skyUI(); save(); };
+  // credits
+  const cr = [];
+  cr.push('<h3>Geography</h3><p>Map: © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a>, ODbL 1.0. Elevation: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank">AWS Terrain Tiles</a> (Mapzen; SRTM, EU-DEM and others).</p>');
+  if (credits) {
+    cr.push('<h3>Textures and sky</h3>');
+    if (credits.sky) cr.push(`<p><a href="${credits.sky.url}" target="_blank">${credits.sky.name}</a> · ${credits.sky.authors.join(', ')} · CC0</p>`);
+    for (const t of credits.textures) cr.push(`<p><a href="${t.url}" target="_blank">${t.name}</a> · ${t.authors.join(', ')} · CC0 <span class="dim">(${t.use})</span></p>`);
+    cr.push('<p class="dim">All from Poly Haven. Facades, foliage and water are generated by tools/gen_textures.py.</p>');
+  } else cr.push('<p>All textures generated procedurally by tools/gen_textures.py.</p>');
+  $('credits-body').innerHTML = cr.join('');
+  $('btn-credits').onclick = () => $('credits').classList.add('open');
+  $('credits-close').onclick = () => $('credits').classList.remove('open');
+  $('set-quality').value = settings.quality;
+  $('set-quality').onchange = (e) => { settings.quality = e.target.value; save(); location.reload(); };
+  $('set-sticks').checked = settings.sticks;
+  const applySticks = () => document.body.classList.toggle('nosticks', !settings.sticks);
+  applySticks();
+  $('set-sticks').onchange = (e) => { settings.sticks = e.target.checked; applySticks(); save(); };
+  $('set-sens').value = settings.sens;
+  $('set-sens').oninput = (e) => { settings.sens = input.sens = +e.target.value; save(); };
+  $('set-invert').checked = settings.invertY;
+  $('set-invert').onchange = (e) => { settings.invertY = input.invertY = e.target.checked; save(); };
+  $('set-fov').value = settings.fov;
+  $('set-fov').oninput = (e) => { settings.fov = camera.fov = +e.target.value; camera.updateProjectionMatrix(); save(); };
+  $('btn-export').onclick = () => {
+    const raw = getRawOSM(); if (!raw) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(raw)], { type: 'application/json' }));
+    a.download = 'loano-osm.json'; a.click();
+  };
+  $('btn-refresh').onclick = async () => { await clearCache(); location.search = '?refresh'; };
+  $('settings').onclick = (e) => e.stopPropagation();
+  $('data-source').textContent = osmRes.source;
+  const c = props.userData.counts;
+  $('stats').textContent = `${blds.length} buildings · ${roads.ways.length} ways · ${c.trees + c.palms} trees · ${c.umbrellas} umbrellas · ${c.boats} boats`;
+
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+    if (gtao) gtao.setSize(innerWidth, innerHeight);
+  });
+
+  $('loading').classList.add('done');
+  setTimeout(() => $('loading').remove(), 1200);
+
+  // ---------------------------------------------------------- loop
+  const clock = new THREE.Clock();
+  let acc = 0, frames = 0, fpsT = 0, nameT = 0;
+  const loop = () => {
+    const dt = Math.min(0.1, clock.getDelta());
+    const inp = input.read(dt);
+    if (!mini.bigOpen) player.update(dt, inp);
+    env.follow(camera);
+    sea.update(dt);
+    composer.render(dt);
+    mini.draw(player.x, player.y, player.yaw);
+    if (mini.bigOpen) { acc += dt; if (acc > 0.25) { acc = 0; mini.drawBig(player.x, player.y, player.yaw); } }
+    $('speedo-v').textContent = Math.round(Math.abs(player.vel) * 3.6);
+    nameT += dt;
+    if (nameT > 0.3) {
+      nameT = 0;
+      $('street').textContent = player.streetName() || '';
+      const [la, lo] = unproject(player.x, player.y);
+      $('coords').textContent = `${la.toFixed(5)}, ${lo.toFixed(5)} · ${Math.round(player.z)} m a.s.l.`;
+    }
+    frames++; fpsT += dt;
+    if (fpsT > 1) { $('fps').textContent = Math.round(frames / fpsT) + ' fps'; frames = 0; fpsT = 0; }
+    requestAnimationFrame(loop);
+  };
+  window.__game = { player, env, renderer, scene, camera, T, composer };   // for debugging
+  loop();
+}
+
+start().catch((e) => {
+  console.error(e);
+  status('Error: ' + e.message);
+  $('load-status').classList.add('err');
+});

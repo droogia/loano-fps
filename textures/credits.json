@@ -1,0 +1,210 @@
+{
+ "textures": [
+  {
+   "id": "asphalt_04",
+   "name": "Asphalt 04",
+   "authors": [
+    "Jenelle van Heerden",
+    "Sergej Majboroda"
+   ],
+   "file": "asphalt.jpg",
+   "size_m": 4.04,
+   "use": "Roads",
+   "license": "CC0-1.0",
+   "url": "https://polyhaven.com/a/asphalt_04"
+  },
+  {
+   "id": "cobblestone_pavement",
+   "name": "Cobblestone Pavement",
+   "authors": [
+    "Charlotte Baglioni"
+   ],
+   "file": "paving_stone.jpg",
+   "size_m": 2.5,
+   "use": "Pedestrian streets, steps",
+   "license": "CC0-1.0",
+   "url": "https://polyhaven.com/a/cobblestone_pavement"
+  },
+  {
+   "id": "stone_tiles_02",
+   "name": "Stone Tiles 02",
+   "authors": [
+    "Charlotte Baglioni"
+   ],
+   "file": "sidewalk.jpg",
+   "size_m": 2.0,
+   "use": "Footways, squares, town ground",
+   "license": "CC0-1.0",
+   "url": "https://polyhaven.com/a/stone_tiles_02"
+  },
+  {
+   "id": "concrete_pavement",
+   "name": "Concrete Pavement",
+   "authors": [
+    "Charlotte Baglioni"
+   ],
+   "file": "concrete.jpg",
+   "size_m": 1.8,
+   "use": "Piers",
+   "license": "CC0-1.0",
+   "url": "https://polyhaven.com/a/concrete_pavement"
+  },
+  {
+   "id": "coast_sand_03",
+   "name": "Coast Sand 03",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "file": "sand.jpg",
+   "size_m": 3.0,
+   "use": "Beach",
+   "license": "CC0-1.0",
+   "url": "https://polyhaven.com/a/coast_sand_03"
+  },
+  {
+   "id": "leafy_grass",
+   "name": "Leafy Grass",
+   "authors": [
+    "Charlotte Baglioni"
+   ],
+   "file": "grass.jpg",
+   "size_m": 2.0,
+   "use": "Parks, gardens",
+   "license": "CC0-1.0",
+   "url": "https://polyhaven.com/a/leafy_grass"
+  },
+  {
+   "id": "aerial_grass_rock",
+   "name": "Aerial Grass Rock",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "file": "forest.jpg",
+   "size_m": 15.0,
+   "use": "Hills",
+   "license": "CC0-1.0",
+   "url": "https://polyhaven.com/a/aerial_grass_rock"
+  },
+  {
+   "id": "rock_face_03",
+   "name": "Rock Face 03",
+   "authors": [
+    "Dario Barresi",
+    "Rico Cilliers"
+   ],
+   "file": "rock.jpg",
+   "size_m": 2.7,
+   "use": "Steep slopes",
+   "license": "CC0-1.0",
+   "url": "https://polyhaven.com/a/rock_face_03"
+  },
+  {
+   "id": "clay_roof_tiles_03",
+   "name": "Clay Roof Tiles 03",
+   "authors": [
+    "Amal Kumar"
+   ],
+   "file": "roof_tiles.jpg",
+   "size_m": 2.6,
+   "use": "Tiled roofs",
+   "license": "CC0-1.0",
+   "url": "https://polyhaven.com/a/clay_roof_tiles_03"
+  },
+  {
+   "id": "roof_slates_02",
+   "name": "Roof Slates 02",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "file": "roof_slate.jpg",
+   "size_m": 3.0,
+   "use": "Slate roofs",
+   "license": "CC0-1.0",
+   "url": "https://polyhaven.com/a/roof_slates_02"
+  },
+  {
+   "id": "gravel_concrete",
+   "name": "Gravel Concrete",
+   "authors": [
+    "Dario Barresi",
+    "Charlotte Baglioni"
+   ],
+   "file": "roof_flat.jpg",
+   "size_m": 2.12,
+   "use": "Flat roofs / terraces",
+   "license": "CC0-1.0",
+   "url": "https://polyhaven.com/a/gravel_concrete"
+  },
+  {
+   "id": "white_stucco_02",
+   "name": "White Stucco 02",
+   "authors": [
+    "Dimitrios Savva"
+   ],
+   "file": "stucco.jpg",
+   "size_m": 1.8,
+   "use": "Facade plaster",
+   "license": "CC0-1.0",
+   "url": "https://polyhaven.com/a/white_stucco_02"
+  },
+  {
+   "id": "stone_tile_wall",
+   "name": "Stone Tile Wall",
+   "authors": [
+    "Charlotte Baglioni"
+   ],
+   "file": "wall_stone.jpg",
+   "size_m": 2.0,
+   "use": "Retaining walls, breakwaters",
+   "license": "CC0-1.0",
+   "url": "https://polyhaven.com/a/stone_tile_wall"
+  },
+  {
+   "id": "sandy_gravel",
+   "name": "Sandy Gravel",
+   "authors": [
+    "Charlotte Baglioni"
+   ],
+   "file": "dirt.jpg",
+   "size_m": 2.1,
+   "use": "Paths, tracks",
+   "license": "CC0-1.0",
+   "url": "https://polyhaven.com/a/sandy_gravel"
+  },
+  {
+   "id": "bark_brown_02",
+   "name": "Bark Brown 02",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "file": "bark.jpg",
+   "size_m": 1.0,
+   "use": "Tree trunks",
+   "license": "CC0-1.0",
+   "url": "https://polyhaven.com/a/bark_brown_02"
+  }
+ ],
+ "sky": {
+  "id": "kloofendal_48d_partly_cloudy_puresky",
+  "name": "Kloofendal 48d Partly Cloudy (Pure Sky)",
+  "authors": [
+   "Greg Zaal",
+   "Jarod Guest"
+  ],
+  "license": "CC0-1.0",
+  "url": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+  "file": "sky.hdr",
+  "sun_u": 0.595,
+  "sun_elev": 47.9,
+  "horizon": [
+   0.3633,
+   0.3809,
+   0.4629
+  ],
+  "zenith": [
+   0.3984,
+   0.4492,
+   0.6289
+  ]
+ }
+}

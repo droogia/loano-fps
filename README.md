@@ -1,0 +1,75 @@
+# Loano FPS
+
+First-person 3D walk (and drive) through **Loano** (SV, Liguria) in the browser: real streets, buildings, beach, harbour and hills, built live from OpenStreetMap and terrain elevation data.
+
+**Live:** https://droogia.github.io/loano-fps/
+
+Version **v0.1**: base structure, meaning rendering and navigation. Gamification comes next.
+
+## What you get
+
+- **Real map.** Every street, footpath, building, beach, park, wood, pier and the railway comes from OpenStreetMap, projected in metres, so all proportions are true.
+- **Real terrain.** The elevation model is cut and filled where roads and buildings sit. Roads are level across their width and smoothed along their length, junctions share one height, and embankments blend back into the hillside. Footpaths become small walled terraces, like Ligurian *crêuze*. Building plots are levelled pads, and tunnels are left out.
+- **Buildings.** Footprints are extruded to the mapped height or number of floors. Where neither is mapped, a plausible height is chosen by building type. Facades use eight Ligurian palettes (ochre, salmon, Ligurian red, pale yellow, orange, pastel pink with trompe-l'oeil frames, plus two modern apartment blocks). They have shutters, cornices, balconies, shop fronts with awnings and arched doors, all with normal and roughness maps over real plaster. Roofs are hipped terracotta or slate, or flat terraces.
+- **Seafront.** Palms along the promenade, beach clubs (rows of umbrellas and loungers, one colour per club), and boats moored stern-to along the marina piers.
+- **Realistic rendering.** Physically based materials, a photographic sky with real clouds (HDRI) and image-based lighting, soft sun shadows, filmic tone mapping and bloom. On High quality there is also ambient occlusion. The sea is turquoise in the shallows, with foam at the shoreline. A Dynamic sky mode adds a time-of-day slider instead of the photo sky.
+- **Moving around.** Walk, Run, or drive at 25, 50, 75, 100, 125 or 150 km/h. There is also a fly mode, and you collide with buildings.
+- **Two sets of on-screen sticks** (move and look), working with touch or a mouse. You can also use keyboard and mouse (pointer lock) or a gamepad (two sticks).
+- **Map.** A minimap (heading-up or north-up, with zoom) shows the street name you are on. The full map lets you click to teleport.
+
+## Controls
+
+| Input | Action |
+|---|---|
+| Click the view | capture the mouse (Esc releases it) |
+| W A S D / arrows | move / strafe; driving: A D steer, S brakes |
+| Left on-screen stick | move |
+| Right on-screen stick | look around |
+| 1 … 8 | Walk, Run, 25, 50, 75, 100, 125, 150 km/h |
+| Mouse wheel, + − | next / previous speed |
+| Shift | run while walking |
+| Space | jump (flying: up) |
+| F | fly mode (Space / C up / down) |
+| M | full map, click to teleport |
+| N | minimap north-up / heading-up |
+| H | help |
+| Gamepad | left stick move, right stick look, LB/RB speed, Y fly, Start map, triggers throttle/brake |
+
+The settings panel (⚙) has sky mode, time of day, quality (Low / Medium / High), field of view, look sensitivity, invert Y, on-screen sticks, map data export and credits.
+
+## Map data
+
+On the first run the page downloads the OpenStreetMap data for the area from an Overpass server, then caches it in the browser. To make loading instant and independent of Overpass:
+
+1. Open the game and wait for it to load.
+2. Open ⚙, then **Export map data**. This saves `loano-osm.json`.
+3. Put that file in `data/` and commit it. From then on the game loads `data/loano-osm.json` first.
+
+URL options: `?q=low|medium|high` sets quality, `?refresh` re-downloads the map, `?flat` turns off elevation, and `?mock` loads a synthetic test map (not Loano) for offline testing.
+
+## Files
+
+| Path | What |
+|---|---|
+| `loano-fps.html` | the game page (UI, styles, import map for three.js) |
+| `index.html` | helper that opens `loano-fps.html` (GitHub Pages entry point) |
+| `js/` | game modules: `main`, `config`, `geo` (projection, OSM parsing, coastline), `data` (OSM, elevation), `terrain` (heightfield, cut & fill, splat), `roads`, `buildings`, `props` (trees, palms, beach clubs, boats), `environment` (sky, sun, sea), `player` (movement, collisions, input), `minimap`, `assets`, `util` |
+| `textures/` | all textures; `credits.json` lists the photo ones and their real-world size |
+| `tools/gen_textures.py` | generates facades, foliage, water and the fallback textures (`python3 tools/gen_textures.py`) |
+| `tools/import_polyhaven.py` | downloads the CC0 Poly Haven textures and sky into `textures/` |
+| `tools/make_mock.py` | writes `data/mock-osm.json`, the offline test map |
+
+Any texture can be replaced by your own photo with the same file name (for example a facade shot in Loano). Photo textures need their size in metres in `textures/credits.json`.
+
+Run it locally through a web server, not as `file://`, for example `python -m http.server`, then open http://localhost:8000/.
+
+## Credits
+
+- Map data © OpenStreetMap contributors, ODbL 1.0
+- Elevation: AWS Terrain Tiles (Mapzen; SRTM, EU-DEM and others)
+- Textures and sky: Poly Haven, CC0 (full list in the in-game Credits and `textures/credits.json`)
+- three.js (MIT)
+
+## Version history
+
+- **v0.1**: base structure, which covers rendering of terrain, roads, buildings, beach, harbour and vegetation, plus navigation (walk, run, six driving speeds, fly), twin sticks, gamepad, minimap and full map.

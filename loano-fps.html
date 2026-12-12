@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Loano FPS</title>
+<style>
+  :root { --glass: rgba(14, 20, 26, 0.55); --line: rgba(255, 255, 255, 0.18); --acc: #ffb347; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1014; color: #f2f2f2;
+    font: 17px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none; touch-action: none; }
+  #view canvas { display: block; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .panel { background: var(--glass); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 14px; }
+
+  /* loading */
+  #loading { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at 50% 60%, #29404c 0%, #0b1014 75%); transition: opacity 1s; }
+  #loading.done { opacity: 0; pointer-events: none; }
+  #loading h1 { font-size: 72px; letter-spacing: 0.32em; font-weight: 200; margin: 0 0 4px 0.32em; }
+  #loading .sub { font-size: 18px; opacity: 0.7; letter-spacing: 0.2em; margin-bottom: 42px; }
+  #load-track { width: min(520px, 80vw); height: 4px; background: rgba(255,255,255,0.12); border-radius: 2px; overflow: hidden; }
+  #load-bar { height: 100%; width: 0; background: var(--acc); transition: width 0.4s; }
+  #load-status { margin-top: 16px; font-size: 17px; opacity: 0.85; min-height: 1.4em; text-align: center; max-width: 80vw; }
+  #load-status.err { color: #ff8a7a; opacity: 1; }
+  #loading .credit { position: absolute; bottom: 18px; font-size: 14px; opacity: 0.5; }
+
+  /* HUD */
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+  #hud > * { pointer-events: auto; }
+  #mapbox { position: absolute; top: 18px; right: 18px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  #minimap { width: 240px; height: 240px; border-radius: 50%; cursor: pointer; box-shadow: 0 6px 24px rgba(0,0,0,0.45); }
+  #mapbtns { display: flex; gap: 6px; }
+  .rb { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: var(--glass); font-size: 20px; line-height: 1; }
+  #street { position: absolute; top: 22px; left: 50%; transform: translateX(-50%); font-size: 22px; font-weight: 500; letter-spacing: 0.04em;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.8); pointer-events: none; white-space: nowrap; }
+  #topleft { position: absolute; top: 16px; left: 18px; padding: 10px 16px; }
+  #topleft .t { font-size: 20px; letter-spacing: 0.25em; font-weight: 300; }
+  #topleft .c { font-size: 14px; opacity: 0.7; }
+  #topbtns { position: absolute; top: 16px; left: 50%; margin-left: 210px; display: none; }
+  #corner-btns { position: absolute; top: 96px; left: 18px; display: flex; gap: 8px; }
+  #speeds { position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; padding: 6px; }
+  #speeds button { min-width: 62px; padding: 9px 12px; border: 0; border-radius: 9px; background: transparent; font-size: 17px; font-weight: 500; }
+  #speeds button:hover { background: rgba(255,255,255,0.1); }
+  #speeds button.on { background: var(--acc); color: #1a1206; }
+  #speedo { position: absolute; bottom: 22px; right: 26px; text-align: right; pointer-events: none; text-shadow: 0 2px 10px rgba(0,0,0,0.7); }
+  #speedo-v { font-size: 56px; font-weight: 200; line-height: 1; }
+  #speedo .u { font-size: 16px; opacity: 0.8; }
+  #mode { font-size: 16px; opacity: 0.85; letter-spacing: 0.08em; text-transform: uppercase; }
+  #fps { position: absolute; top: 18px; left: 50%; margin-top: 34px; transform: translateX(-50%); font-size: 13px; opacity: 0.5; pointer-events: none; }
+
+  /* twin sticks */
+  .stick { position: absolute; bottom: 90px; width: 170px; height: 170px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.35);
+    background: rgba(10,14,18,0.25); touch-action: none; }
+  .stick .knob { position: absolute; left: 50%; top: 50%; width: 70px; height: 70px; margin: -35px 0 0 -35px; border-radius: 50%;
+    background: rgba(255,255,255,0.55); box-shadow: 0 2px 10px rgba(0,0,0,0.4); pointer-events: none; }
+  .stick .lab { position: absolute; width: 100%; text-align: center; top: -28px; font-size: 14px; opacity: 0.7; pointer-events: none; }
+  #stick-move { left: 34px; } #stick-look { right: 34px; bottom: 150px; }
+  body.nosticks .stick { display: none; }
+
+  /* overlays */
+  #bigmap { position: fixed; inset: 0; z-index: 20; display: none; background: rgba(0,0,0,0.6); }
+  #bigmap.open { display: block; }
+  #bigmap-canvas { position: absolute; inset: 5vh 5vw; width: 90vw; height: 90vh; cursor: crosshair; border-radius: 12px; }
+  #bigmap .hint { position: absolute; top: 1.2vh; left: 50%; transform: translateX(-50%); font-size: 17px; }
+  #bigmap-close { position: absolute; top: 1vh; right: 2vw; }
+  #help, #settings { position: fixed; z-index: 30; display: none; }
+  #help.open, #settings.open { display: block; }
+  #help { inset: 0; background: rgba(0,0,0,0.55); }
+  #help .panel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 26px 34px; max-width: 760px; width: 92vw; }
+  #help h2, #settings h2 { margin: 0 0 14px; font-weight: 400; letter-spacing: 0.1em; }
+  #help table { border-collapse: collapse; width: 100%; }
+  #help td { padding: 5px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  #help td:first-child { white-space: nowrap; color: var(--acc); }
+  kbd { font: 15px ui-monospace, monospace; background: rgba(255,255,255,0.12); border-radius: 5px; padding: 1px 6px; }
+  #settings { top: 150px; left: 18px; width: 360px; padding: 20px 22px; }
+  #settings label { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 10px 0; }
+  #settings input[type=range] { width: 170px; }
+  #settings select { font: inherit; padding: 4px 6px; border-radius: 6px; }
+  #settings .btns { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  #settings .btns button { padding: 7px 12px; border-radius: 8px; border: 1px solid var(--line); background: rgba(255,255,255,0.08); font-size: 15px; }
+  #settings .small { font-size: 13px; opacity: 0.65; margin-top: 12px; }
+  #credits { position: fixed; inset: 0; z-index: 40; display: none; background: rgba(0,0,0,0.55); }
+  #credits.open { display: block; }
+  #credits .panel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(720px, 92vw); max-height: 86vh; overflow: auto; padding: 24px 30px; }
+  #credits h3 { color: var(--acc); font-size: 15px; letter-spacing: 0.15em; text-transform: uppercase; margin: 18px 0 6px; }
+  #credits p { margin: 4px 0; font-size: 16px; } #credits a { color: #9fd8ff; } #credits .dim { opacity: 0.6; }
+  #credits-close { position: absolute; top: 14px; right: 14px; }
+  #attrib { position: fixed; bottom: 4px; left: 8px; font-size: 12px; opacity: 0.55; z-index: 11; text-shadow: 0 1px 3px #000; }
+  #attrib a { color: inherit; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="view"></div>
+
+<div id="loading">
+  <h1>LOANO</h1>
+  <div class="sub">FIRST PERSON · <span id="version"></span></div>
+  <div id="load-track"><div id="load-bar"></div></div>
+  <div id="load-status">Starting…</div>
+  <div class="credit">Map data © OpenStreetMap contributors · Elevation: AWS Terrain Tiles</div>
+</div>
+
+<div id="hud">
+  <div id="topleft" class="panel"><div class="t">LOANO</div><div class="c" id="coords">—</div></div>
+  <div id="corner-btns">
+    <button class="rb" id="btn-settings" title="Settings">⚙</button>
+    <button class="rb" id="btn-help" title="Controls (H)">?</button>
+  </div>
+  <div id="street"></div>
+  <div id="fps"></div>
+  <div id="mapbox">
+    <canvas id="minimap" width="480" height="480" title="Click for the full map (M)"></canvas>
+    <div id="mapbtns"><button class="rb" id="zoom-out" title="Zoom out">−</button><button class="rb" id="zoom-in" title="Zoom in">+</button></div>
+  </div>
+  <div id="speeds" class="panel"></div>
+  <div id="speedo"><div id="mode">On foot</div><span id="speedo-v">0</span> <span class="u">km/h</span></div>
+  <div class="stick" id="stick-move"><div class="lab">MOVE</div><div class="knob"></div></div>
+  <div class="stick" id="stick-look"><div class="lab">LOOK</div><div class="knob"></div></div>
+</div>
+
+<div id="bigmap">
+  <div class="hint">Click anywhere on the map to go there · <kbd>M</kbd> or <kbd>Esc</kbd> to close</div>
+  <button class="rb" id="bigmap-close">✕</button>
+  <canvas id="bigmap-canvas"></canvas>
+</div>
+
+<div id="help"><div class="panel">
+  <h2>CONTROLS</h2>
+  <table>
+    <tr><td>Click the view</td><td>capture the mouse to look around (<kbd>Esc</kbd> releases it)</td></tr>
+    <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows</td><td>move / strafe; when driving <kbd>A</kbd> <kbd>D</kbd> steer and <kbd>S</kbd> brakes</td></tr>
+    <tr><td>Left stick</td><td>move (on-screen, touch or mouse drag; gamepad left stick)</td></tr>
+    <tr><td>Right stick</td><td>look around (on-screen or gamepad right stick)</td></tr>
+    <tr><td><kbd>1</kbd>…<kbd>8</kbd></td><td>Walk, Run, drive at 25, 50, 75, 100, 125, 150 km/h</td></tr>
+    <tr><td>Wheel / <kbd>+</kbd> <kbd>−</kbd></td><td>next / previous speed (gamepad LB / RB)</td></tr>
+    <tr><td><kbd>Shift</kbd></td><td>run while walking</td></tr>
+    <tr><td><kbd>Space</kbd></td><td>jump (on foot) · up (flying)</td></tr>
+    <tr><td><kbd>F</kbd></td><td>fly mode on/off (<kbd>Space</kbd> / <kbd>C</kbd> up / down)</td></tr>
+    <tr><td><kbd>M</kbd></td><td>full map: click to teleport</td></tr>
+    <tr><td><kbd>N</kbd></td><td>minimap north-up / heading-up</td></tr>
+    <tr><td><kbd>H</kbd></td><td>this help</td></tr>
+  </table>
+</div></div>
+
+<div id="settings" class="panel">
+  <h2>SETTINGS</h2>
+  <label>Sky <select id="set-sky"><option value="photo">Photo (real clouds)</option><option value="dynamic">Dynamic (time of day)</option></select></label>
+  <div id="time-row"><label>Time of day <span id="set-time-v"></span></label>
+  <input type="range" id="set-time" min="6" max="21" step="0.05" style="width:100%"></div>
+  <label>Quality <select id="set-quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+  <label>Field of view <input type="range" id="set-fov" min="50" max="100" step="1"></label>
+  <label>Look sensitivity <input type="range" id="set-sens" min="0.3" max="2.5" step="0.05"></label>
+  <label>Invert look Y <input type="checkbox" id="set-invert"></label>
+  <label>On-screen sticks <input type="checkbox" id="set-sticks"></label>
+  <div class="btns"><button id="btn-export">Export map data</button><button id="btn-refresh">Re-download map</button><button id="btn-credits">Credits</button></div>
+  <div class="small">Map: <span id="data-source"></span><br><span id="stats"></span></div>
+</div>
+
+<div id="credits"><div class="panel"><button class="rb" id="credits-close">✕</button><h2>CREDITS</h2><div id="credits-body"></div></div></div>
+
+<div id="attrib">© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors · terrain: AWS Terrain Tiles · textures &amp; sky: Poly Haven (CC0)</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
