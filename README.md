@@ -73,5 +73,4 @@ Run it locally through a web server, not as `file://`, for example `python -m ht
 
 ## Version history
 
-- **v0.1**: TINITALY 10 m elevation bundled.
-- **v0.1**: base structure, which covers rendering of terrain, roads, buildings, beach, harbour and vegetation, plus navigation (walk, run, six driving speeds, fly), twin sticks, gamepad, minimap and full map.
+- **v0.1**: base structure, which covers rendering of terrain, roads, buildings, beach, harbour and vegetation, plus navigation (walk, run, six driving speeds, fly), twin sticks, gamepad, minimap and full map; TINITALY 10 m elevation bundled.
