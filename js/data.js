@@ -1,6 +1,6 @@
 // Loano FPS - data loading: OSM (local file / IndexedDB cache / Overpass) and elevation tiles
 import { project } from './geo.js';
-import { BBOX, OVERPASS_MIRRORS, overpassQuery, DEM_URL, DEM_ZOOM } from './config.js';
+import { BBOX, OVERPASS_MIRRORS, overpassQuery, poiQuery, DEM_URL, DEM_ZOOM } from './config.js';
 
 const DB = 'loano-fps', STORE = 'cache', KEY = 'osm-' + [BBOX.s, BBOX.w, BBOX.n, BBOX.e].join(',');
 
@@ -76,6 +76,35 @@ export async function loadOSM(status) {
     } catch (e) { lastErr = e; console.warn('Overpass failed', url, e); }
   }
   throw new Error('Could not download the map from any Overpass server (' + (lastErr && lastErr.message) + ')');
+}
+
+// ---------------------------------------------------------------- shops, bars, hotels (optional)
+let rawPOI = null;
+export const getRawPOI = () => rawPOI;
+const POI_KEY = 'poi-' + [BBOX.s, BBOX.w, BBOX.n, BBOX.e].join(',');
+export async function loadPOI(status) {
+  if (new URLSearchParams(location.search).has('mock')) return [];
+  try {
+    const r = await fetch('data/loano-poi.json', { cache: 'no-cache' });
+    if (r.ok) { rawPOI = await r.json(); return rawPOI.elements || []; }
+  } catch { }
+  const c = await idbGet(POI_KEY);
+  if (c && c.elements) { rawPOI = c; return c.elements; }
+  for (const url of OVERPASS_MIRRORS) {
+    try {
+      status && status('Downloading shops, bars and hotels…');
+      const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 60000);
+      const r = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(poiQuery(BBOX)), signal: ctl.signal,
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+      clearTimeout(to);
+      if (!r.ok) continue;
+      const j = await r.json();
+      if (!j.elements) continue;
+      rawPOI = j; idbSet(POI_KEY, j);
+      return j.elements;
+    } catch (e) { console.warn('POI download failed', url, e); }
+  }
+  return [];
 }
 
 // ---------------------------------------------------------------- elevation (AWS terrain tiles, terrarium)

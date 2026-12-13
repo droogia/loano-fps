@@ -4,7 +4,7 @@ First-person 3D walk (and drive) through **Loano** (SV, Liguria) in the browser:
 
 **Live:** https://droogia.github.io/loano-fps/
 
-Version **v0.2**: base structure, meaning rendering and navigation. Gamification comes next.
+Version **v0.3**: rendering, navigation and a first game mode (Doom mode).
 
 ## What you get
 
@@ -14,8 +14,11 @@ Version **v0.2**: base structure, meaning rendering and navigation. Gamification
 - **Buildings.** Footprints are extruded to the mapped height or number of floors. Where neither is mapped, a plausible height is chosen by building type. Facades use eight Ligurian palettes (ochre, salmon, Ligurian red, pale yellow, orange, pastel pink with trompe-l'oeil frames, plus two modern apartment blocks). They have shutters, cornices, balconies, shop fronts with awnings and arched doors, all with normal and roughness maps over real plaster. Roofs are hipped terracotta or slate, or flat terraces.
 - **Seafront.** Palms along the promenade and boats moored stern-to along the marina piers. Every beach club mapped in OpenStreetMap (`leisure=beach_resort`) gets an entrance gate with its name on a sign, a wooden boardwalk down to the sea, and umbrellas and loungers in the club's colour. Beach outside the clubs is left free, and beaches mapped as *Spiaggia libera* get their own sign.
 - **Realistic rendering.** Physically based materials, a photographic sky with real clouds (HDRI) and image-based lighting, soft sun shadows, filmic tone mapping and bloom. On High quality there is also ambient occlusion. The sea is turquoise in the shallows, with foam at the shoreline. A Dynamic sky mode adds a time-of-day slider instead of the photo sky.
+- **Shops, bars, restaurants, hotels.** Every one mapped in OpenStreetMap gets a shopfront on its building: the real name on the sign, a lit window display matching the trade, an awning, outdoor tables for bars and restaurants, the green cross for pharmacies, the blue "T" for tobacconists, and tall signs for hotels. The points are downloaded on the first run (or read from `data/loano-poi.json`).
+- **Facade variety.** Eight Ligurian palettes, each with four upper-floor layouts (flower pots on the sills, long balconies, laundry hung out to dry, loggias, roller shutters) and four ground-floor types (shops, cafés, doors with iron-barred windows, garages). Every building also gets its own plaster tint.
 - **Railway.** Fenced on both sides (you can't cross it except at level crossings and underpasses), with catenary masts and the contact wire.
 - **Roofs as seen from above.** Almost all roofs are hipped terracotta, including irregular footprints. Flat terraces are kept for sheds, shops, big boxes and some modern blocks. Gardens between the houses have trees.
+- **Doom mode** (<kbd>G</kbd> or the ☠ button). Creatures invade Loano: ghouls, giant crabs from the beach, dive-bombing seagulls, acid-spitting slugs and stone brutes, in growing numbers. You have five weapons (Pistol, Rifle, Machine gun, Minigun, RPG), a score, a best score and 3 lives with a health bar. Defeated creatures drop health and ammo, and you can also run them over at driving speed. Sounds are synthesized live, with no audio files.
 - **Moving around.** Walk, Run, or drive at 25, 50, 75, 100, 125 or 150 km/h. There is also a fly mode, and you collide with buildings.
 - **Two sets of on-screen sticks** (move and look), working with touch or a mouse. You can also use keyboard and mouse (pointer lock) or a gamepad (two sticks).
 - **Map.** A minimap (heading-up or north-up, with zoom) shows the street name you are on. The full map lets you click to teleport.
@@ -37,6 +40,10 @@ Version **v0.2**: base structure, meaning rendering and navigation. Gamification
 | F | fly mode (Space / C up / down) |
 | M | full map, click to teleport |
 | N | minimap north-up / heading-up |
+| U | unstuck: back to the nearest street |
+| G | Doom mode on / off |
+| Doom mode: 1 … 5, wheel | Pistol, Rifle, Machine gun, Minigun, RPG |
+| Doom mode: left click, Ctrl, Enter, gamepad RT | fire |
 | H | help |
 | Gamepad | left stick move, right stick look, LB/RB speed, Y fly, Start map, triggers throttle/brake |
 
@@ -47,8 +54,8 @@ The settings panel (⚙) has sky mode, time of day, quality (Low / Medium / High
 The OpenStreetMap data for Loano is bundled in `data/loano-osm.json` (exported 2026-12-13), so the game loads it directly. If that file is missing, the page downloads the data for the area from an Overpass server, then caches it in the browser. To refresh the bundled file with newer OpenStreetMap edits:
 
 1. Open the game and wait for it to load.
-2. Open ⚙, then **Export map data**. This saves `loano-osm.json`.
-3. Put that file in `data/` and commit it. From then on the game loads `data/loano-osm.json` first.
+2. Open ⚙, then **Export map data**. This saves `loano-osm.json` and `loano-poi.json` (shops, bars, hotels).
+3. Put both files in `data/` and commit them. From then on the game loads `data/loano-osm.json` first.
 
 URL options: `?q=low|medium|high` sets quality, `?refresh` re-downloads the map, `?flat` turns off elevation, and `?mock` loads a synthetic test map (not Loano) for offline testing.
 
@@ -78,5 +85,6 @@ Run it locally through a web server, not as `file://`, for example `python -m ht
 
 ## Version history
 
+- **v0.3**: Doom mode; shopfronts with real names from OpenStreetMap; 64-cell facade atlas with per-building tint; no more getting trapped inside buildings (archway-only crossing in passages, automatic eject, stuck detector, U key).
 - **v0.2**: roads never hidden by the terrain (carving + logarithmic depth); building passages; smoothed junctions; fenced railway with underpasses, masts and wire; collisions in every mode (also flying), never landing inside a building; right-click mouse look; sharper minimap; terracotta hipped roofs on most buildings; garden trees; rock groynes.
 - **v0.1**: base structure, which covers rendering of terrain, roads, buildings, beach, harbour and vegetation, plus navigation (walk, run, six driving speeds, fly), twin sticks, gamepad, minimap and full map; TINITALY 10 m elevation bundled; beach club entrances with name signs.

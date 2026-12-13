@@ -33,7 +33,7 @@ export class Player {
     this.bgrid = new Map();
     for (const b of buildings) {
       const [x0, y0, x1, y1] = polyBounds(b.ring);
-      const item = { ring: b.ring, top: b.pad + b.levels * 3.2, c: b.c };
+      const item = { ring: b.ring, holes: b.holes || [], top: b.pad + b.levels * 3.2, c: b.c };
       for (let i = Math.floor(x0 / 40); i <= Math.floor(x1 / 40); i++) for (let j = Math.floor(y0 / 40); j <= Math.floor(y1 / 40); j++) {
         const k = i + ',' + j; if (!this.bgrid.has(k)) this.bgrid.set(k, []); this.bgrid.get(k).push(item);
       }
@@ -80,8 +80,44 @@ export class Player {
     }
     return name;
   }
-  buildingAt(x, y) {
-    return (this.bgrid.get(Math.floor(x / 40) + ',' + Math.floor(y / 40)) || []).find(b => pointInPoly(x, y, b.ring));
+  buildingAt(x, y) {        // inside a footprint (courtyards excluded)
+    return (this.bgrid.get(Math.floor(x / 40) + ',' + Math.floor(y / 40)) || [])
+      .find(b => pointInPoly(x, y, b.ring) && !b.holes.some(h => pointInPoly(x, y, h)));
+  }
+  // the wall opening of a passage: only there may a building wall be crossed
+  openingAt(x, y) {
+    for (const s of this.pass.near(x, y)) if (distToSeg(x, y, s.ax, s.ay, s.bx, s.by) < s.hw - 0.1) return true;
+    return false;
+  }
+  // nearest point just outside a building (through its nearest wall)
+  ejectFrom(b, x, y) {
+    let best = Infinity, bx = x, by = y;
+    for (const r of [b.ring, ...b.holes]) for (let i = 0; i < r.length; i++) {
+      const p = r[i], q = r[(i + 1) % r.length];
+      const dx = q[0] - p[0], dy = q[1] - p[1], L2 = dx * dx + dy * dy || 1;
+      const t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / L2));
+      const cx = p[0] + dx * t, cy = p[1] + dy * t, d = Math.hypot(cx - x, cy - y);
+      const L = Math.sqrt(L2);
+      // outer rings are CCW and holes CW: the right side is always outside the building
+      if (d < best) { best = d; bx = cx + dy / L * 1.0; by = cy - dx / L * 1.0; }
+    }
+    return [bx, by];
+  }
+  // back to the nearest street (used when stuck)
+  unstick() {
+    let best = Infinity, bx = this.x, by = this.y, bh = this.z;
+    for (let R = 0; R <= 3 && best === Infinity; R++)
+      for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) {
+        const cell = this.decks.cells.get((Math.floor(this.x / GRID) + i) + ',' + (Math.floor(this.y / GRID) + j)) || [];
+        for (const s of cell) {
+          const dx = s.bx - s.ax, dy = s.by - s.ay, L2 = dx * dx + dy * dy || 1;
+          const t = Math.max(0, Math.min(1, ((this.x - s.ax) * dx + (this.y - s.ay) * dy) / L2));
+          const cx = s.ax + dx * t, cy = s.ay + dy * t, d = Math.hypot(cx - this.x, cy - this.y);
+          if (d > 0.8 && d < best && !this.buildingAt(cx, cy)) { best = d; bx = cx; by = cy; bh = s.ha + (s.hb - s.ha) * t; }
+        }
+      }
+    this.x = bx; this.y = by; this.z = Math.max(bh, this.T.heightAt(bx, by)); this.vz = 0; this.vel = 0;
+    this.stuckT = 0;
   }
   inPassage(x, y) {
     for (const s of this.pass.near(x, y)) if (distToSeg(x, y, s.ax, s.ay, s.bx, s.by) < s.hw + 0.2) return true;
@@ -90,19 +126,7 @@ export class Player {
   teleport(x, y) {
     // never land inside a building: step out through its nearest wall
     const b = this.buildingAt(x, y);
-    if (b) {
-      let best = Infinity, bx = x, by = y;
-      const r = b.ring;
-      for (let i = 0; i < r.length; i++) {
-        const p = r[i], q = r[(i + 1) % r.length];
-        const dx = q[0] - p[0], dy = q[1] - p[1], L2 = dx * dx + dy * dy || 1;
-        const t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / L2));
-        const cx = p[0] + dx * t, cy = p[1] + dy * t, d = Math.hypot(cx - x, cy - y);
-        const L = Math.sqrt(L2);
-        if (d < best) { best = d; bx = cx + dy / L * 1.2; by = cy - dx / L * 1.2; }   // outer rings are CCW: right = outside
-      }
-      x = bx; y = by;
-    }
+    if (b) [x, y] = this.ejectFrom(b, x, y);
     this.x = x; this.y = y; this.vel = 0; this.vz = 0;
     this.z = this.ground(x, y);
   }
@@ -113,10 +137,10 @@ export class Player {
       let moved = false;
       for (const e of this.walls.near(nx, ny)) {
         if (this.z > e.top + 0.5) continue;
-        if (passage && e.kind === 'b') continue;
         const dx = e.bx - e.ax, dy = e.by - e.ay, L2 = dx * dx + dy * dy || 1;
         let t = ((nx - e.ax) * dx + (ny - e.ay) * dy) / L2; t = Math.max(0, Math.min(1, t));
         const cx = e.ax + dx * t, cy = e.ay + dy * t;
+        if (passage && e.kind === 'b' && this.openingAt(cx, cy)) continue;   // the archway itself
         let ox = nx - cx, oy = ny - cy;
         const d = Math.hypot(ox, oy);
         if (d < r) {
@@ -195,6 +219,17 @@ export class Player {
       if (g - this.z > 1.3 && this.onGround) { this.vel *= 0.5; break; }             // too steep a step
       this.x = nx; this.y = ny;
     }
+    // safety net: never stay inside a building's walls
+    const inb = this.buildingAt(this.x, this.y);
+    if (inb && !this.inPassage(this.x, this.y) && this.z < inb.top) [this.x, this.y] = this.ejectFrom(inb, this.x, this.y);
+    // stuck detector: pushing to move but not getting anywhere for 2 s -> back to the street
+    const want = Math.hypot(mx, my) > 1e-4;
+    this.stuckT = want ? (this.stuckT || 0) + dt : 0;
+    if (!this.stuckRef || !want) this.stuckRef = [this.x, this.y];
+    if (this.stuckT > 2) {
+      if (Math.hypot(this.x - this.stuckRef[0], this.y - this.stuckRef[1]) < 0.5) { this.unstick(); this.onUnstuck && this.onUnstuck(); }
+      this.stuckT = 0; this.stuckRef = [this.x, this.y];
+    }
     const g = this.ground(this.x, this.y, this.z);
     this.vz -= 9.81 * dt;
     this.z += this.vz * dt;
@@ -216,11 +251,11 @@ export class Input {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
       this.keys.add(e.code);
       const k = e.code;
-      if (/^Digit[1-8]$/.test(k)) this.onSpeed && this.onSpeed(+k.slice(5) - 1);
+      if (/^Digit[1-8]$/.test(k) && !(this.onDigit && this.onDigit(+k.slice(5)))) this.onSpeed && this.onSpeed(+k.slice(5) - 1);
       if (k === 'Equal' || k === 'NumpadAdd') this.onSpeed && this.onSpeed('+');
       if (k === 'Minus' || k === 'NumpadSubtract') this.onSpeed && this.onSpeed('-');
       if (k === 'Home') this.recenter = true;
-      if (['KeyF', 'KeyM', 'KeyH', 'KeyN', 'Escape', 'KeyT'].includes(k)) this.onAction && this.onAction(k);
+      if (['KeyF', 'KeyM', 'KeyH', 'KeyN', 'Escape', 'KeyT', 'KeyU', 'KeyG'].includes(k)) this.onAction && this.onAction(k);
       if (['ArrowUp', 'ArrowDown', 'Space', 'PageUp', 'PageDown', 'Home'].includes(k)) e.preventDefault();
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
@@ -235,7 +270,16 @@ export class Input {
     });
     document.addEventListener('pointerlockchange', () => this.onLock && this.onLock(document.pointerLockElement === dom));
     addEventListener('mousemove', (e) => { if (document.pointerLockElement === dom) { this.mouse.dx += e.movementX; this.mouse.dy += e.movementY; } });
-    dom.addEventListener('wheel', (e) => { this.onSpeed && this.onSpeed(e.deltaY > 0 ? '-' : '+'); e.preventDefault(); }, { passive: false });
+    dom.addEventListener('wheel', (e) => {
+      const d = e.deltaY > 0 ? '-' : '+';
+      if (!(this.onWheel && this.onWheel(d))) this.onSpeed && this.onSpeed(d);
+      e.preventDefault();
+    }, { passive: false });
+    // left button = fire (Doom mode)
+    this.fireMouse = false;
+    dom.addEventListener('mousedown', (e) => { if (e.button === 0) this.fireMouse = true; });
+    addEventListener('mouseup', (e) => { if (e.button === 0) this.fireMouse = false; });
+    this.fireStick = false;
     this.setupStick(ui.stickMove, this.sticks.move);
     this.setupStick(ui.stickLook, this.sticks.look);
     this.padPrev = [];
@@ -286,18 +330,20 @@ export class Input {
       lookY += curve(dz(p.axes[3] || 0)) * 1.8 * dt * this.sens * (this.invertY ? -1 : 1);
       const b = p.buttons.map(x => x.pressed);
       const edge = (i) => b[i] && !this.padPrev[i];
-      if (edge(4)) this.onSpeed && this.onSpeed('-');
-      if (edge(5)) this.onSpeed && this.onSpeed('+');
+      if (edge(4) && !(this.onWheel && this.onWheel('-'))) this.onSpeed && this.onSpeed('-');
+      if (edge(5) && !(this.onWheel && this.onWheel('+'))) this.onSpeed && this.onSpeed('+');
       if (edge(3)) this.onAction && this.onAction('KeyF');
       if (edge(9)) this.onAction && this.onAction('KeyM');
       if (b[0]) { jump = true; up += 1; }
       if (b[1]) up -= 1;
       if (b[10]) run = true;
-      fwd += (p.buttons[7] ? p.buttons[7].value : 0) - (p.buttons[6] ? p.buttons[6].value : 0);
+      if (this.doom) this.padFire = !!(p.buttons[7] && p.buttons[7].value > 0.3);
+      else fwd += (p.buttons[7] ? p.buttons[7].value : 0) - (p.buttons[6] ? p.buttons[6].value : 0);
       this.padPrev = b;
       break;
     }
     const recenter = !!this.recenter; this.recenter = false;
-    return { recenter, fwd: Math.max(-1, Math.min(1, fwd)), side: Math.max(-1, Math.min(1, side)), turn, lookX, lookY, up, jump, run };
+    const fire = this.fireMouse || this.fireStick || k.has('ControlLeft') || k.has('ControlRight') || k.has('Enter') || this.padFire;
+    return { recenter, fire, fwd: Math.max(-1, Math.min(1, fwd)), side: Math.max(-1, Math.min(1, side)), turn, lookX, lookY, up, jump, run };
   }
 }

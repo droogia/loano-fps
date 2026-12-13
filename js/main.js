@@ -7,7 +7,8 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 import { VERSION, QUALITY, SPEEDS, SPAWN, BBOX, TERRAIN_MARGIN } from './config.js';
 import { parseOSM, project, unproject, AREA } from './geo.js';
-import { loadOSM, loadDEM, getRawOSM, clearCache, demSource } from './data.js';
+import { loadOSM, loadDEM, loadPOI, getRawOSM, getRawPOI, clearCache, demSource } from './data.js';
+import { collectPOIs, buildShops } from './shops.js';
 import { loadAll, TEXTURES, setAnisotropy, loadCredits, applyScales, SCALE } from './assets.js';
 import { Terrain, terrainMaterial } from './terrain.js';
 import { prepareBuildings, buildBuildingMeshes, buildingMaterials, collisionEdges } from './buildings.js';
@@ -17,6 +18,7 @@ import { collectVenues, buildVenues } from './venues.js';
 import { Environment, createSea } from './environment.js';
 import { Player, Input } from './player.js';
 import { Minimap } from './minimap.js';
+import { DoomMode } from './doom.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -54,7 +56,8 @@ async function start() {
   const [s0, w0] = unproject(AREA.ymin - TERRAIN_MARGIN, AREA.xmin - TERRAIN_MARGIN);
   const [n0, e0] = unproject(AREA.ymax + TERRAIN_MARGIN, AREA.xmax + TERRAIN_MARGIN);
   const demP = loadDEM(s0, w0, n0, e0, (m) => status(m));
-  const [TX, osmRes, dem, credits] = await Promise.all([texP, osmP, demP, loadCredits()]);
+  const poiP = loadPOI();
+  const [TX, osmRes, dem, credits, poiEls] = await Promise.all([texP, osmP, demP, loadCredits(), poiP]);
   applyScales(TX);
   status(`Building the town (map from ${osmRes.source})…`, 0.3); await tick();
   const osm = parseOSM(osmRes.json);
@@ -93,6 +96,10 @@ async function start() {
   scene.add(props);
   const vb = buildVenues(venues, T, roads, TX);
   scene.add(vb.group);
+  status('Opening the shops…', 0.86); await tick();
+  const pois = collectPOIs(osm, poiEls);
+  const shops = buildShops(pois, blds, T);
+  scene.add(shops.group);
 
   const env = new Environment(renderer, scene, Q);
   status('Loading the sky…', 0.88);
@@ -159,8 +166,30 @@ async function start() {
     $('bigmap').classList.toggle('open', mini.bigOpen);
     if (mini.bigOpen) { document.exitPointerLock && document.exitPointerLock(); mini.drawBig(player.x, player.y, player.yaw); }
   };
+  // ---- Doom mode
+  scene.add(camera);                                 // the weapon view model hangs from the camera
+  const D = (id) => $(id);
+  const doom = new DoomMode({ scene, camera, player, T, ui: { root: D('doom'), hp: D('d-hp'), hpText: D('d-hptext'), lives: D('d-lives'),
+    score: D('d-score'), kills: D('d-kills'), hi: D('d-hi'), weapon: D('d-weapon'), ammo: D('d-ammo'), slots: D('d-slots'),
+    msg: D('d-msg'), vignette: D('d-vignette'), over: D('d-over'), overScore: D('d-overscore') } });
+  const toggleDoom = () => {
+    doom.toggle(); input.doom = doom.active;
+    if (doom.active) { player.fly = false; setSpeed(0); }
+    $('btn-doom').classList.toggle('on', doom.active);
+  };
+  $('btn-doom').onclick = (e) => { e.stopPropagation(); toggleDoom(); };
+  input.onDigit = (n) => { if (!doom.active || n > 5) return false; doom.select(n - 1); return true; };
+  input.onWheel = (d) => { if (!doom.active) return false; doom.cycle(d); return true; };
+  const fb = $('d-fire');
+  fb.addEventListener('pointerdown', (e) => { input.fireStick = true; e.preventDefault(); e.stopPropagation(); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) fb.addEventListener(ev, () => { input.fireStick = false; });
+  $('d-over').addEventListener('click', () => { if (doom.over) doom.reset(); });
+  player.onUnstuck = () => { const t = $('street'); t.textContent = 'Unstuck: back to the street'; };
+
   input.onAction = (k) => {
-    if (k === 'KeyF') { player.fly = !player.fly; if (!player.fly) player.vz = 0; setSpeed(player.speedIdx); }
+    if (k === 'KeyF' && !doom.active) { player.fly = !player.fly; if (!player.fly) player.vz = 0; setSpeed(player.speedIdx); }
+    if (k === 'KeyG') toggleDoom();
+    if (k === 'KeyU') { player.unstick(); player.onUnstuck(); }
     if (k === 'KeyM') toggleBig();
     if (k === 'KeyH') $('help').classList.toggle('open');
     if (k === 'KeyN') mini.northUp = !mini.northUp;
@@ -217,16 +246,20 @@ async function start() {
   $('set-fov').value = settings.fov;
   $('set-fov').oninput = (e) => { settings.fov = camera.fov = +e.target.value; camera.updateProjectionMatrix(); save(); };
   $('btn-export').onclick = () => {
-    const raw = getRawOSM(); if (!raw) return;
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(raw)], { type: 'application/json' }));
-    a.download = 'loano-osm.json'; a.click();
+    const dl = (obj, name) => {
+      if (!obj) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(obj)], { type: 'application/json' }));
+      a.download = name; a.click();
+    };
+    dl(getRawOSM(), 'loano-osm.json');
+    setTimeout(() => dl(getRawPOI(), 'loano-poi.json'), 400);
   };
   $('btn-refresh').onclick = async () => { await clearCache(); location.search = '?refresh'; };
   $('settings').onclick = (e) => e.stopPropagation();
   $('data-source').textContent = osmRes.source;
   const c = props.userData.counts;
-  $('stats').textContent = `${blds.length} buildings · ${roads.ways.length} ways · ${c.trees + c.palms} trees · ${c.umbrellas} umbrellas · ${venues.length} beach clubs (${vb.group.userData.signs} signs) · ${c.boats} boats`;
+  $('stats').textContent = `${blds.length} buildings · ${roads.ways.length} ways · ${c.trees + c.palms} trees · ${c.umbrellas} umbrellas · ${shops.count} shops & bars · ${venues.length} beach clubs (${vb.group.userData.signs} signs) · ${c.boats} boats`;
 
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
@@ -241,8 +274,10 @@ async function start() {
   let acc = 0, frames = 0, fpsT = 0, nameT = 0;
   const loop = () => {
     const dt = Math.min(0.1, clock.getDelta());
-    const inp = input.read(dt);
+    let inp = input.read(dt);
+    if (doom.active && (doom.dead > 0 || doom.over)) inp = { ...inp, fwd: 0, side: 0, turn: 0, lookX: 0, lookY: 0, up: 0, jump: false };
     if (!mini.bigOpen) player.update(dt, inp);
+    if (!mini.bigOpen) doom.update(dt, inp);
     env.follow(camera);
     sea.update(dt);
     composer.render(dt);
@@ -260,7 +295,7 @@ async function start() {
     if (fpsT > 1) { $('fps').textContent = Math.round(frames / fpsT) + ' fps'; frames = 0; fpsT = 0; }
     requestAnimationFrame(loop);
   };
-  window.__game = { player, env, renderer, scene, camera, T, composer, venues, roads, rr };   // for debugging
+  window.__game = { player, env, renderer, scene, camera, T, composer, venues, roads, rr, doom, shops };   // for debugging
   loop();
 }
 

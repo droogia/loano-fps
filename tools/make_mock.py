@@ -111,6 +111,14 @@ for k in range(4):
 # railway behind the town
 rl = [node(x, coast_y(x) + 78 + 8 * 95 + 40) for x in range(-2200, 2201, 50)]
 way(rl, {'railway': 'rail'})
+# shops, bars and a hotel along the seafront road
+for k, (nm, tg) in enumerate([('Bar Sport', {'amenity': 'bar'}), ('Farmacia Centrale', {'amenity': 'pharmacy'}),
+                               ('Pizzeria da Mario', {'amenity': 'restaurant', 'cuisine': 'pizza'}), ('Tabacchi n. 3', {'shop': 'tobacco'}),
+                               ('Gelateria Polo Nord', {'amenity': 'ice_cream'}), ('Hotel Miramare', {'tourism': 'hotel', 'stars': '3'}),
+                               ('Boutique Elena', {'shop': 'clothes'}), ('Panificio Rossi', {'shop': 'bakery'}), ('Caffè del Porto', {'amenity': 'cafe'})]):
+    x = -1300 + k * 120 + 40
+    tags = {'name': nm}; tags.update(tg)
+    node(x, coast_y(x) + 78 + 95 + 14, tags)
 # mapped palms on the promenade
 for x in range(-1500, 1500, 18):
     node(x, coast_y(x) + 70, {'natural': 'tree', 'genus': 'Phoenix'})

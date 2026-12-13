@@ -92,12 +92,13 @@ export function parseOSM(json) {
   const nodes = new Map();
   const wayById = new Map();
   const rels = [];
-  const treeNodes = [], venueNodes = [];
+  const treeNodes = [], venueNodes = [], poiNodes = [];
   for (const e of json.elements) {
     if (e.type === 'node') {
       nodes.set(e.id, project(e.lat, e.lon));
       if (e.tags && e.tags.natural === 'tree') treeNodes.push(e);
       if (e.tags && e.tags.leisure === 'beach_resort') venueNodes.push(e);
+      if (e.tags && (e.tags.shop || e.tags.amenity || e.tags.tourism)) poiNodes.push(e);
     } else if (e.type === 'way') {
       const prev = wayById.get(e.id);
       if (!prev || (e.tags && !prev.tags)) wayById.set(e.id, e);
@@ -153,7 +154,7 @@ export function parseOSM(json) {
   const trees = treeNodes.map(e => ({ p: nodes.get(e.id), tags: e.tags }));
   const coastChains = joinWays(coast, false).map(l => ({ closed: l[0] === l[l.length - 1], pts: pts(l) }));
   const venueNodesOut = venueNodes.map(e => ({ id: 'n' + e.id, p: nodes.get(e.id), tags: e.tags }));
-  return { areas, lines, trees, coastChains, venueNodes: venueNodesOut };
+  return { areas, lines, trees, coastChains, venueNodes: venueNodesOut, poiNodes };
 }
 
 // ---------------------------------------------------------------- coastline -> land polygons

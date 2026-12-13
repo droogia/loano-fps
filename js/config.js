@@ -1,5 +1,5 @@
 // Loano FPS - configuration
-export const VERSION = 'v0.2';
+export const VERSION = 'v0.3';
 
 // Map area: Loano (SV), Liguria. From Borghetto border to Pietra Ligure border,
 // beach to the first hills.
@@ -42,6 +42,19 @@ export function overpassQuery(b) {
 out body;
 >;
 out skel qt;`;
+}
+
+// Shops, bars, restaurants, hotels... (signs and shopfronts). Ways get their centre point.
+export function poiQuery(b) {
+  const bb = `${b.s},${b.w},${b.n},${b.e}`;
+  return `[out:json][timeout:120];
+(
+  nwr["shop"](${bb});
+  nwr["amenity"~"^(bar|cafe|restaurant|pub|fast_food|ice_cream|pharmacy|bank|biergarten|post_office)$"](${bb});
+  nwr["tourism"~"^(hotel|guest_house|hostel|motel|apartment)$"](${bb});
+  node["leisure"="beach_resort"](${bb});
+);
+out center tags;`;
 }
 
 // Quality presets. Low is meant for integrated graphics.

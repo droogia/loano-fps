@@ -100,7 +100,7 @@ export function prepareBuildings(osm, T) {
 }
 
 export function buildBuildingMeshes(list, T) {
-  const B = new ChunkedBuckets({ walls: { fvar: 1 } });
+  const B = new ChunkedBuckets({ walls: { fvar: 1, fseed: 1, ftint: 3 } });
   const pitch = Math.tan(24 * Math.PI / 180);
   for (const b of list) {
     const { ring, holes, levels, v, pad, c } = b;
@@ -109,18 +109,24 @@ export function buildBuildingMeshes(list, T) {
     bottom -= 0.6;
     const top = pad + levels * STOREY;
     const W = B.get(c[0], c[1], 'walls');
+    // per-building variety: layout seed and a plaster tint (lightness and a slight hue shift)
+    const seed = hash(b.id + 's');
+    const l = 0.86 + 0.26 * hash(b.id + 'l'), hu = hash(b.id + 'h') - 0.5;
+    const ex = { fvar: v, fseed: seed, ftint: [l * (1 + 0.08 * hu), l * (1 + 0.02 * hu), l * (1 - 0.08 * hu)] };
+    let edgeNo = 0;
     const wallRing = (r) => {
       for (let i = 0; i < r.length; i++) {
         const p = r[i], q = r[(i + 1) % r.length];
         const L = Math.hypot(q[0] - p[0], q[1] - p[1]);
         if (L < 0.05) continue;
         const nb = L < 2.2 ? L / BAY : Math.max(1, Math.round(L / BAY));
-        const off = L < 2.2 ? 0.5 : 0;              // short walls: show the plaster between windows
+        // short walls show the plaster between windows; long ones start on either bay of the cell
+        const off = L < 2.2 ? 0.5 : (hash(b.id + 'e' + (edgeNo++)) < 0.5 ? 0 : 1);
         const vb = (bottom - pad) / STOREY, vt = levels;
-        const a = W.vert(p[0], bottom, -p[1], off, vb, { fvar: v });
-        const bb = W.vert(q[0], bottom, -q[1], off + nb, vb, { fvar: v });
-        const cc = W.vert(q[0], top, -q[1], off + nb, vt, { fvar: v });
-        const d = W.vert(p[0], top, -p[1], off, vt, { fvar: v });
+        const a = W.vert(p[0], bottom, -p[1], off, vb, ex);
+        const bb = W.vert(q[0], bottom, -q[1], off + nb, vb, ex);
+        const cc = W.vert(q[0], top, -q[1], off + nb, vt, ex);
+        const d = W.vert(p[0], top, -p[1], off, vt, ex);
         W.quad(a, bb, cc, d);
       }
     };
@@ -266,11 +272,12 @@ export function buildingMaterials(T) {
     sh.uniforms.facadeNR = { value: T.facadesNR };
     sh.uniforms.stuccoN = { value: T.stuccoN };
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float fvar; varying vec2 vFuv; varying float vFvar;')
-      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvFuv = uv; vFvar = fvar;');
+      .replace('#include <common>', '#include <common>\nattribute float fvar, fseed; attribute vec3 ftint; varying vec2 vFuv; varying float vFvar, vSeed; varying vec3 vTint;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvFuv = uv; vFvar = fvar; vSeed = fseed; vTint = ftint;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform sampler2D facadeMap, facadeNR, stuccoN; varying vec2 vFuv; varying float vFvar;
+uniform sampler2D facadeMap, facadeNR, stuccoN; varying vec2 vFuv; varying float vFvar, vSeed; varying vec3 vTint;
+float h1(float x) { return fract(sin(x * 91.7351) * 43758.5453); }
 mat3 cotFrame(vec3 eye, vec3 N, vec2 uv) {
   vec3 q0 = dFdx(eye), q1 = dFdy(eye); vec2 st0 = dFdx(uv), st1 = dFdy(uv);
   vec3 q1p = cross(q1, N), q0p = cross(N, q0);
@@ -285,13 +292,16 @@ float storey = vFuv.y;
 bool ground = storey < 1.0;
 float lv = storey < 0.0 ? 0.02 : fract(storey);
 float lu = fract(vFuv.x * 0.5);
-float col = mod(fv, 4.0);
-float row = floor(fv / 4.0) + (ground ? 2.0 : 0.0);
-vec2 auv = vec2((col + clamp(lu, 0.002, 0.998)) / 4.0, 1.0 - (row + 1.0) / 4.0 + clamp(lv, 0.004, 0.996) / 4.0);
-vec2 g = vFuv * vec2(0.5, 1.0) / 4.0;
+// atlas: 8 palettes (columns) x 4 upper-floor layouts + 4 ground-floor layouts (rows), one of each per building
+float col = fv;
+float row = ground ? 4.0 + floor(h1(vSeed * 7.31 + 1.3) * 3.999) : floor(h1(vSeed * 13.7 + 0.7) * 3.999);
+vec2 auv = vec2((col + clamp(lu, 0.003, 0.997)) / 8.0, 1.0 - (row + 1.0) / 8.0 + clamp(lv, 0.005, 0.995) / 8.0);
+vec2 g = vFuv * vec2(0.5, 1.0) / 8.0;
 vec4 fc = textureGrad(facadeMap, auv, dFdx(g), dFdy(g));
 vec3 fnr = textureGrad(facadeNR, auv, dFdx(g), dFdy(g)).rgb;
-diffuseColor *= fc;`)
+diffuseColor *= fc;
+diffuseColor.rgb *= mix(vec3(1.0), vTint, smoothstep(0.75, 0.9, fnr.b));   // plaster tint per building
+`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.06, 1.0, fnr.b);')
       .replace('#include <normal_fragment_maps>', `
 vec3 mapN = vec3(fnr.rg * 2.0 - 1.0, 0.0);

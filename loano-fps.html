@@ -31,6 +31,7 @@
   #mapbox { position: absolute; top: 18px; right: 18px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
   #minimap { width: 240px; height: 240px; border-radius: 50%; cursor: pointer; box-shadow: 0 6px 24px rgba(0,0,0,0.45); }
   #mapbtns { display: flex; gap: 6px; }
+  .rb.on { background: rgba(200,40,30,0.75); }
   .rb { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: var(--glass); font-size: 20px; line-height: 1; }
   #street { position: absolute; top: 22px; left: 50%; transform: translateX(-50%); font-size: 22px; font-weight: 500; letter-spacing: 0.04em;
     text-shadow: 0 2px 8px rgba(0,0,0,0.8); pointer-events: none; white-space: nowrap; }
@@ -83,6 +84,37 @@
   #settings .btns { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
   #settings .btns button { padding: 7px 12px; border-radius: 8px; border: 1px solid var(--line); background: rgba(255,255,255,0.08); font-size: 15px; }
   #settings .small { font-size: 13px; opacity: 0.65; margin-top: 12px; }
+  /* Doom mode */
+  #doom { position: fixed; inset: 0; z-index: 12; pointer-events: none; display: none; }
+  #doom.on { display: block; }
+  #d-vignette { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, rgba(160,0,0,0) 40%, rgba(170,0,0,0.85) 100%); }
+  #d-cross { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px;
+    background: linear-gradient(#fff,#fff) center/2px 9px no-repeat, linear-gradient(#fff,#fff) center/9px 2px no-repeat; opacity: 0.9;
+    border: 2px solid rgba(255,255,255,0.55); border-radius: 50%; }
+  #d-top { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); padding: 6px 18px; display: flex; gap: 26px; font-size: 18px; letter-spacing: 0.08em; }
+  #d-top b { color: var(--acc); font-size: 22px; }
+  #d-left { position: absolute; left: 240px; bottom: 22px; padding: 10px 16px; min-width: 260px; }
+  #d-lives { font-size: 30px; color: #ff4d4d; letter-spacing: 4px; line-height: 1; }
+  #d-hpbar { height: 14px; background: rgba(255,255,255,0.15); border-radius: 7px; overflow: hidden; margin-top: 8px; }
+  #d-hp { height: 100%; width: 100%; background: #4cd964; transition: width 0.15s; }
+  #d-hptext { font-size: 22px; font-weight: 600; margin-top: 4px; }
+  #d-right { position: absolute; right: 18px; top: 330px; padding: 10px 16px; text-align: right; min-width: 170px; }
+  #d-weapon { font-size: 22px; font-weight: 600; }
+  #d-ammo { font-size: 44px; font-weight: 300; line-height: 1.05; color: var(--acc); }
+  #d-slots { display: flex; flex-direction: column; gap: 2px; font-size: 15px; margin-top: 6px; opacity: 0.85; }
+  #d-slots .on { color: var(--acc); font-weight: 700; } #d-slots .empty { opacity: 0.4; }
+  #d-msg { position: absolute; top: 34%; width: 100%; text-align: center; font-size: 34px; font-weight: 600; letter-spacing: 0.06em;
+    text-shadow: 0 3px 12px #000; opacity: 0; transition: opacity 0.4s; }
+  #d-msg.on { opacity: 1; }
+  .dfloat { position: absolute; left: 50%; top: 46%; font-size: 26px; font-weight: 700; color: var(--acc); text-shadow: 0 2px 6px #000; pointer-events: none; }
+  #d-fire { position: absolute; right: 220px; bottom: 120px; width: 110px; height: 110px; border-radius: 50%; border: 3px solid rgba(255,90,60,0.8);
+    background: rgba(160,30,20,0.35); color: #fff; font-size: 20px; font-weight: 700; pointer-events: auto; touch-action: none; }
+  body.nosticks #d-fire { display: none; }
+  #d-over { position: absolute; inset: 0; display: none; background: rgba(40,0,0,0.55); pointer-events: auto; }
+  #d-over.on { display: block; }
+  #d-over .panel { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); padding: 28px 40px; text-align: center; }
+  #d-over h2 { font-size: 44px; margin: 0 0 10px; color: #ff4d4d; letter-spacing: 0.15em; }
+  #d-overscore { font-size: 24px; margin-bottom: 10px; }
   #credits { position: fixed; inset: 0; z-index: 40; display: none; background: rgba(0,0,0,0.55); }
   #credits.open { display: block; }
   #credits .panel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(720px, 92vw); max-height: 86vh; overflow: auto; padding: 24px 30px; }
@@ -115,6 +147,7 @@
   <div id="corner-btns">
     <button class="rb" id="btn-settings" title="Settings">⚙</button>
     <button class="rb" id="btn-help" title="Controls (H)">?</button>
+    <button class="rb" id="btn-doom" title="Doom mode (G)">☠</button>
   </div>
   <div id="street"></div>
   <div id="fps"></div>
@@ -127,6 +160,17 @@
   <div id="speedo"><div id="mode">On foot</div><span id="speedo-v">0</span> <span class="u">km/h</span></div>
   <div class="stick" id="stick-move"><div class="lab">MOVE</div><div class="knob"></div></div>
   <div class="stick" id="stick-look"><div class="lab">LOOK</div><div class="knob"></div></div>
+</div>
+
+<div id="doom">
+  <div id="d-vignette"></div>
+  <div id="d-cross"></div>
+  <div id="d-top" class="panel"><span>SCORE <b id="d-score">0</b></span><span>KILLS <b id="d-kills">0</b></span><span>BEST <b id="d-hi">0</b></span></div>
+  <div id="d-left" class="panel"><div id="d-lives">♥♥♥</div><div id="d-hpbar"><div id="d-hp"></div></div><div id="d-hptext">100</div></div>
+  <div id="d-right" class="panel"><div id="d-weapon">Pistol</div><div id="d-ammo">∞</div><div id="d-slots"></div></div>
+  <div id="d-msg"></div>
+  <button id="d-fire">FIRE</button>
+  <div id="d-over"><div class="panel"><h2>GAME OVER</h2><div id="d-overscore"></div><p>Fire (click, Ctrl or Enter) to play again · <kbd>G</kbd> to leave Doom mode</p></div></div>
 </div>
 
 <div id="bigmap">
@@ -151,6 +195,8 @@
     <tr><td><kbd>F</kbd></td><td>fly mode on/off (<kbd>Space</kbd> / <kbd>C</kbd> up / down)</td></tr>
     <tr><td><kbd>M</kbd></td><td>full map: click to teleport</td></tr>
     <tr><td><kbd>N</kbd></td><td>minimap north-up / heading-up</td></tr>
+    <tr><td><kbd>U</kbd></td><td>unstuck: back to the nearest street</td></tr>
+    <tr><td><kbd>G</kbd> / ☠</td><td>Doom mode on / off: <kbd>1</kbd>…<kbd>5</kbd> or wheel = weapon (Pistol, Rifle, Machine gun, Minigun, RPG), fire = left click, <kbd>Ctrl</kbd>, <kbd>Enter</kbd>, gamepad RT</td></tr>
     <tr><td><kbd>H</kbd></td><td>this help</td></tr>
   </table>
 </div></div>
