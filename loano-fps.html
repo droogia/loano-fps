@@ -106,6 +106,10 @@
   #d-msg { position: absolute; top: 34%; width: 100%; text-align: center; font-size: 34px; font-weight: 600; letter-spacing: 0.06em;
     text-shadow: 0 3px 12px #000; opacity: 0; transition: opacity 0.4s; }
   #d-msg.on { opacity: 1; }
+  .dthreat { position: absolute; left: 50%; top: 50%; width: 0; height: 0; margin: -22px 0 0 -26px; opacity: 0;
+    border-left: 26px solid transparent; border-right: 26px solid transparent; border-bottom: 44px solid #ff3020;
+    filter: drop-shadow(0 0 5px #000); transition: opacity .15s; }
+  .dthreat.boss { border-bottom-color: #c050ff; }
   .dfloat { position: absolute; left: 50%; top: 46%; font-size: 26px; font-weight: 700; color: var(--acc); text-shadow: 0 2px 6px #000; pointer-events: none; }
   #d-fire { position: absolute; right: 220px; bottom: 120px; width: 110px; height: 110px; border-radius: 50%; border: 3px solid rgba(255,90,60,0.8);
     background: rgba(160,30,20,0.35); color: #fff; font-size: 20px; font-weight: 700; pointer-events: auto; touch-action: none; }

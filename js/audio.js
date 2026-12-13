@@ -53,14 +53,18 @@ export const SFX = {
     const v = vol(d) * 0.6;
     if (kind === 'gull') { tone('square', 1400, 900, 0.18, 0.12 * v); tone('square', 1500, 1000, 0.15, 0.1 * v, 0.2); return; }
     if (kind === 'crab') { noise(0.25, 'highpass', 3000, 2, 0.25 * v); return; }
+    if (kind === 'wraith') { const w = vol(d) * 1.2; tone('sawtooth', 900, 1500, 0.9, 0.22 * w); tone('sawtooth', 620, 1100, 0.9, 0.18 * w, 0.05); noise(1.0, 'bandpass', 2500, 3, 0.25 * w); return; }
     const f = kind === 'brute' ? 55 : kind === 'spitter' ? 140 : 90;
     tone('sawtooth', f * 1.4, f, 0.5, 0.35 * v); noise(0.45, 'lowpass', 400, 1.5, 0.3 * v);
   },
   death(kind, d) {
     const v = vol(d);
     if (kind === 'gull') { tone('square', 1200, 300, 0.3, 0.15 * v); return; }
+    if (kind === 'wraith') { tone('sawtooth', 1400, 120, 1.6, 0.4); noise(1.4, 'lowpass', 1200, 1, 0.5); return; }
     tone('sawtooth', kind === 'brute' ? 90 : 160, 30, 0.7, 0.35 * v); noise(0.5, 'lowpass', 600, 1, 0.35 * v);
   },
+  fireball(d) { const v = vol(d); noise(0.5, 'lowpass', 1400, 0.8, 0.5 * v); tone('sine', 300, 80, 0.4, 0.3 * v); },
+  windup(d) { const v = vol(d) * 0.5; tone('sawtooth', 70, 140, 0.35, 0.3 * v); },
   spit(d) { noise(0.25, 'bandpass', 700, 2, 0.4 * vol(d)); },
   splat(d) { noise(0.2, 'lowpass', 900, 1, 0.5 * vol(d)); },
 };

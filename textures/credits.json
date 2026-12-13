@@ -195,6 +195,126 @@
    "use": "Beach boardwalks, beach club entrances",
    "license": "CC0-1.0",
    "url": "https://polyhaven.com/a/weathered_planks"
+  },
+  {
+   "id": "metal_plate_02",
+   "name": "Metal Plate 02",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "file": "doom_gunmetal.jpg",
+   "size_m": 2.0,
+   "use": "Weapons: steel",
+   "license": "CC0-1.0",
+   "url": "https://polyhaven.com/a/metal_plate_02"
+  },
+  {
+   "id": "rosewood_veneer1",
+   "name": "Rosewood Veneer1",
+   "authors": [
+    "Jenelle van Heerden"
+   ],
+   "file": "doom_gunwood.jpg",
+   "size_m": 2.43,
+   "use": "Weapons: wooden stock",
+   "license": "CC0-1.0",
+   "url": "https://polyhaven.com/a/rosewood_veneer1"
+  },
+  {
+   "id": "green_metal_rust",
+   "name": "Green Metal Rust",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "file": "doom_olive.jpg",
+   "size_m": 1.0,
+   "use": "Weapons: RPG tube",
+   "license": "CC0-1.0",
+   "url": "https://polyhaven.com/a/green_metal_rust"
+  },
+  {
+   "id": "fabric_leather_02",
+   "name": "Fabric Leather 02",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "file": "doom_grip.jpg",
+   "size_m": 0.5,
+   "use": "Weapons: grips",
+   "license": "CC0-1.0",
+   "url": "https://polyhaven.com/a/fabric_leather_02"
+  },
+  {
+   "id": "leather_white",
+   "name": "Leather White",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "file": "doom_skin.jpg",
+   "size_m": 0.3,
+   "use": "Creatures: ghoul skin, gull feathers",
+   "license": "CC0-1.0",
+   "url": "https://polyhaven.com/a/leather_white"
+  },
+  {
+   "id": "denim_fabric",
+   "name": "Denim Fabric",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "file": "doom_cloth.jpg",
+   "size_m": 0.1,
+   "use": "Creatures: ghoul clothes",
+   "license": "CC0-1.0",
+   "url": "https://polyhaven.com/a/denim_fabric"
+  },
+  {
+   "id": "leather_red_02",
+   "name": "Leather Red 02",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "file": "doom_shell.jpg",
+   "size_m": 0.6,
+   "use": "Creatures: crab shell",
+   "license": "CC0-1.0",
+   "url": "https://polyhaven.com/a/leather_red_02"
+  },
+  {
+   "id": "brown_mud_02",
+   "name": "Brown Mud 02",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "file": "doom_slime.jpg",
+   "size_m": 1.3,
+   "use": "Creatures: spitter hide",
+   "license": "CC0-1.0",
+   "url": "https://polyhaven.com/a/brown_mud_02"
+  },
+  {
+   "id": "japanese_cedar_bark",
+   "name": "Japanese Cedar Bark",
+   "authors": [
+    "Charlotte Baglioni"
+   ],
+   "file": "doom_sinew.jpg",
+   "size_m": 1.0,
+   "use": "Creatures: wraith",
+   "license": "CC0-1.0",
+   "url": "https://polyhaven.com/a/japanese_cedar_bark"
+  },
+  {
+   "id": "mossy_rock",
+   "name": "Mossy Rock",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "file": "doom_stone.jpg",
+   "size_m": 3.0,
+   "use": "Creatures: stone brute",
+   "license": "CC0-1.0",
+   "url": "https://polyhaven.com/a/mossy_rock"
   }
  ],
  "sky": {

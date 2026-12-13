@@ -4,7 +4,7 @@ First-person 3D walk (and drive) through **Loano** (SV, Liguria) in the browser:
 
 **Live:** https://droogia.github.io/loano-fps/
 
-Version **v0.3**: rendering, navigation and a first game mode (Doom mode).
+Version **v0.4**: rendering, navigation and a first game mode (Doom mode).
 
 ## What you get
 
@@ -18,7 +18,7 @@ Version **v0.3**: rendering, navigation and a first game mode (Doom mode).
 - **Facade variety.** Eight Ligurian palettes, each with four upper-floor layouts (flower pots on the sills, long balconies, laundry hung out to dry, loggias, roller shutters) and four ground-floor types (shops, cafés, doors with iron-barred windows, garages). Every building also gets its own plaster tint.
 - **Railway.** Fenced on both sides (you can't cross it except at level crossings and underpasses), with catenary masts and the contact wire.
 - **Roofs as seen from above.** Almost all roofs are hipped terracotta, including irregular footprints. Flat terraces are kept for sheds, shops, big boxes and some modern blocks. Gardens between the houses have trees.
-- **Doom mode** (<kbd>G</kbd> or the ☠ button). Creatures invade Loano: ghouls, giant crabs from the beach, dive-bombing seagulls, acid-spitting slugs and stone brutes, in growing numbers. You have five weapons (Pistol, Rifle, Machine gun, Minigun, RPG), a score, a best score and 3 lives with a health bar. Defeated creatures drop health and ammo, and you can also run them over at driving speed. Sounds are synthesized live, with no audio files.
+- **Doom mode** (<kbd>G</kbd> or the ☠ button). Creatures invade Loano: ghouls, giant crabs from the beach, dive-bombing seagulls, acid-spitting sea slugs, stone brutes with molten cores and, once in a while, a **wraith**: a flying boss with torn bat wings that hurls fireballs. Creatures are skinned with CC0 photo textures, approach at walking pace, mostly from where you can see them, wind up before they strike, and red arrows round the crosshair show the ones close behind you (purple for the wraith). Five textured weapons (Pistol, Rifle, Machine gun, Minigun, RPG), a score, a best score and 3 lives with a health bar. Defeated creatures drop health and ammo, and you can also run them over at driving speed. Sounds are synthesized live, with no audio files.
 - **Moving around.** Walk, Run, or drive at 25, 50, 75, 100, 125 or 150 km/h. There is also a fly mode, and you collide with buildings.
 - **Two sets of on-screen sticks** (move and look), working with touch or a mouse. You can also use keyboard and mouse (pointer lock) or a gamepad (two sticks).
 - **Map.** A minimap (heading-up or north-up, with zoom) shows the street name you are on. The full map lets you click to teleport.
@@ -65,7 +65,7 @@ URL options: `?q=low|medium|high` sets quality, `?refresh` re-downloads the map,
 |---|---|
 | `loano-fps.html` | the game page (UI, styles, import map for three.js) |
 | `index.html` | helper that opens `loano-fps.html` (GitHub Pages entry point) |
-| `js/` | game modules: `main`, `config`, `geo` (projection, OSM parsing, coastline), `data` (OSM, elevation), `terrain` (heightfield, cut & fill, splat), `roads`, `buildings`, `props` (trees, palms, umbrellas, boats), `venues` (beach club gates, signs, boardwalks), `environment` (sky, sun, sea), `player` (movement, collisions, input), `minimap`, `assets`, `util` |
+| `js/` | game modules: `main`, `config`, `geo` (projection, OSM parsing, coastline), `data` (OSM, elevation), `terrain` (heightfield, cut & fill, splat), `roads`, `buildings`, `props` (trees, palms, umbrellas, boats), `venues` (beach club gates, signs, boardwalks), `environment` (sky, sun, sea), `player` (movement, collisions, input), `minimap`, `shops` (shopfronts and signs), `doom` (Doom mode game logic), `doom_models` (creatures and weapons), `audio` (synthesized sounds), `assets`, `util` |
 | `textures/` | all textures; `credits.json` lists the photo ones and their real-world size |
 | `tools/gen_textures.py` | generates facades, foliage, water and the fallback textures (`python3 tools/gen_textures.py`) |
 | `tools/import_polyhaven.py` | downloads the CC0 Poly Haven textures and sky into `textures/` |
@@ -85,6 +85,7 @@ Run it locally through a web server, not as `file://`, for example `python -m ht
 
 ## Version history
 
+- **v0.4**: facades no longer shimmer with a dotted pattern when you move; Doom mode: slower creatures spawning farther away and mostly in view, melee wind-up, threat arrows, fewer seagulls, the new wraith boss, creatures and weapons rebuilt with Poly Haven textures.
 - **v0.3**: Doom mode; shopfronts with real names from OpenStreetMap; 64-cell facade atlas with per-building tint; no more getting trapped inside buildings (archway-only crossing in passages, automatic eject, stuck detector, U key).
 - **v0.2**: roads never hidden by the terrain (carving + logarithmic depth); building passages; smoothed junctions; fenced railway with underpasses, masts and wire; collisions in every mode (also flying), never landing inside a building; right-click mouse look; sharper minimap; terracotta hipped roofs on most buildings; garden trees; rock groynes.
 - **v0.1**: base structure, which covers rendering of terrain, roads, buildings, beach, harbour and vegetation, plus navigation (walk, run, six driving speeds, fly), twin sticks, gamepad, minimap and full map; TINITALY 10 m elevation bundled; beach club entrances with name signs.

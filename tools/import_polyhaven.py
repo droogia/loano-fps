@@ -35,6 +35,17 @@ TEX = {
     'sandy_gravel': ('dirt', 'Paths, tracks'),
     'bark_brown_02': ('bark', 'Tree trunks'),
     'weathered_planks': ('planks', 'Beach boardwalks, beach club entrances'),
+    # Doom mode: creatures and weapons
+    'metal_plate_02': ('doom_gunmetal', 'Weapons: steel'),
+    'rosewood_veneer1': ('doom_gunwood', 'Weapons: wooden stock'),
+    'green_metal_rust': ('doom_olive', 'Weapons: RPG tube'),
+    'fabric_leather_02': ('doom_grip', 'Weapons: grips'),
+    'leather_white': ('doom_skin', 'Creatures: ghoul skin, gull feathers'),
+    'denim_fabric': ('doom_cloth', 'Creatures: ghoul clothes'),
+    'leather_red_02': ('doom_shell', 'Creatures: crab shell'),
+    'brown_mud_02': ('doom_slime', 'Creatures: spitter hide'),
+    'japanese_cedar_bark': ('doom_sinew', 'Creatures: wraith'),
+    'mossy_rock': ('doom_stone', 'Creatures: stone brute'),
 }
 HDRI = ('kloofendal_48d_partly_cloudy_puresky', 'sky.hdr')
 
@@ -62,6 +73,7 @@ for pid, (base, use) in TEX.items():
     info = json.loads(get(f'https://api.polyhaven.com/info/{pid}'))
     got = {}
     for key, suf in (('Diffuse', ''), ('nor_gl', '_n')):
+        if key not in f: key = 'coll1'                   # some leathers only ship colour variants
         d = f[key]['1k']
         fmt = 'jpg' if 'jpg' in d else 'png'
         p = fetch(d[fmt]['url'], f'{pid}{suf}.{fmt}')
