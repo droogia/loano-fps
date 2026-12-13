@@ -2,7 +2,6 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
@@ -36,7 +35,8 @@ $('version').textContent = VERSION;
 
 async function start() {
   // ---------------------------------------------------------- renderer
-  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+  // logarithmic depth: roads 5 cm above the ground stay crisp from 10 cm to 30 km away
+  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', logarithmicDepthBuffer: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pixelRatio));
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -45,7 +45,7 @@ async function start() {
   $('view').appendChild(renderer.domElement);
   setAnisotropy(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(settings.fov, innerWidth / innerHeight, 0.4, 20000);
+  const camera = new THREE.PerspectiveCamera(settings.fov, innerWidth / innerHeight, 0.1, 30000);
 
   // ---------------------------------------------------------- data
   status('Loading textures…', 0.02);
@@ -67,6 +67,7 @@ async function start() {
   status('Grading roads (cut and fill)…', 0.5); await tick();
   const roads = buildRoads(osm, T);
   T.applyStamps();
+  roads.finalize();                                  // footpath terraces + carve the ground under every road
   status('Shaping the terrain…', 0.58); await tick();
   const splat = T.buildSplat(osm.areas);
   const ext = T.extentUniform();
@@ -77,8 +78,15 @@ async function start() {
   const bB = buildBuildingMeshes(blds, T);
   for (const m of bB.meshes(bMats)) scene.add(m);
   status('Paving the streets…', 0.74); await tick();
-  const rr = roads.build();
-  for (const m of rr.B.meshes(roadMaterials(TX), { cast: false })) scene.add(m);
+  const rr = roads.build(blds);
+  for (const m of rr.B.meshes(roadMaterials(TX), { cast: false })) {
+    if (m.name === 'fence' || m.name === 'metal') m.castShadow = true;
+    scene.add(m);
+  }
+  if (rr.wires.length) {
+    const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(rr.wires, 3));
+    scene.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0x2a2d30 })));
+  }
   status('Planting palms and opening the beach clubs…', 0.82); await tick();
   const venues = collectVenues(osm);
   const props = buildProps(osm, T, roads, blds, TX, Q, venues);
@@ -98,22 +106,17 @@ async function start() {
   const composer = new EffectComposer(renderer, rt);
   composer.setPixelRatio(renderer.getPixelRatio());
   composer.addPass(new RenderPass(scene, camera));
-  let gtao = null;
-  if (settings.quality === 'high') {
-    gtao = new GTAOPass(scene, camera, innerWidth, innerHeight);
-    gtao.updateGtaoMaterial({ radius: 1.2, distanceExponent: 1.5, thickness: 2, scale: 1, samples: 12 });
-    gtao.blendIntensity = 0.85;
-    composer.addPass(gtao);
-  }
   if (settings.quality !== 'low') composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.14, 0.5, 0.92));
   composer.addPass(new OutputPass());
 
   // ---------------------------------------------------------- player
   status('Almost there…', 0.92); await tick();
-  const player = new Player(camera, T, collisionEdges(blds).concat(vb.edges), roads.ways, rr.named);
+  const player = new Player(camera, T, collisionEdges(blds).concat(vb.edges, rr.edges), roads.ways, rr.named, rr.passages, blds);
   const ui = { stickMove: $('stick-move'), stickLook: $('stick-look') };
   const input = new Input(renderer.domElement, ui);
   input.sens = settings.sens; input.invertY = settings.invertY;
+  input.onLock = (on) => { $('mouselook').classList.toggle('on', on); $('mouselook').textContent = on ? 'Mouse look ON · right-click to release' : 'Mouse look OFF · right-click to look with the mouse'; };
+  input.onLock(false);
   // spawn on the main road nearest to the seafront start point
   const [sx, sy] = project(SPAWN.lat, SPAWN.lon);
   let best = null, bd = Infinity;
@@ -169,8 +172,8 @@ async function start() {
     player.teleport(x, y); toggleBig(false);
   };
   $('bigmap-close').onclick = () => toggleBig(false);
-  $('zoom-in').onclick = (e) => { e.stopPropagation(); mini.zoom = Math.min(6, mini.zoom * 1.4); };
-  $('zoom-out').onclick = (e) => { e.stopPropagation(); mini.zoom = Math.max(0.4, mini.zoom / 1.4); };
+  $('zoom-in').onclick = (e) => { e.stopPropagation(); mini.zoom = Math.min(2.5, mini.zoom * 1.4); };
+  $('zoom-out').onclick = (e) => { e.stopPropagation(); mini.zoom = Math.max(0.12, mini.zoom / 1.4); };
   $('btn-help').onclick = (e) => { e.stopPropagation(); $('help').classList.toggle('open'); };
   $('help').onclick = () => $('help').classList.remove('open');
   $('btn-settings').onclick = (e) => { e.stopPropagation(); $('settings').classList.toggle('open'); document.exitPointerLock && document.exitPointerLock(); };
@@ -228,7 +231,6 @@ async function start() {
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
-    if (gtao) gtao.setSize(innerWidth, innerHeight);
   });
 
   $('loading').classList.add('done');
@@ -258,7 +260,7 @@ async function start() {
     if (fpsT > 1) { $('fps').textContent = Math.round(frames / fpsT) + ' fps'; frames = 0; fpsT = 0; }
     requestAnimationFrame(loop);
   };
-  window.__game = { player, env, renderer, scene, camera, T, composer, venues };   // for debugging
+  window.__game = { player, env, renderer, scene, camera, T, composer, venues, roads, rr };   // for debugging
   loop();
 }
 

@@ -47,6 +47,9 @@
   #speedo-v { font-size: 56px; font-weight: 200; line-height: 1; }
   #speedo .u { font-size: 16px; opacity: 0.8; }
   #mode { font-size: 16px; opacity: 0.85; letter-spacing: 0.08em; text-transform: uppercase; }
+  #mouselook { position: absolute; bottom: 86px; left: 50%; transform: translateX(-50%); font-size: 15px; padding: 4px 12px; border-radius: 8px;
+    background: rgba(14,20,26,0.45); opacity: 0.85; pointer-events: none; white-space: nowrap; }
+  #mouselook.on { background: rgba(255,179,71,0.85); color: #1a1206; }
   #fps { position: absolute; top: 18px; left: 50%; margin-top: 34px; transform: translateX(-50%); font-size: 13px; opacity: 0.5; pointer-events: none; }
 
   /* twin sticks */
@@ -115,6 +118,7 @@
   </div>
   <div id="street"></div>
   <div id="fps"></div>
+  <div id="mouselook"></div>
   <div id="mapbox">
     <canvas id="minimap" width="480" height="480" title="Click for the full map (M)"></canvas>
     <div id="mapbtns"><button class="rb" id="zoom-out" title="Zoom out">−</button><button class="rb" id="zoom-in" title="Zoom in">+</button></div>
@@ -134,8 +138,10 @@
 <div id="help"><div class="panel">
   <h2>CONTROLS</h2>
   <table>
-    <tr><td>Click the view</td><td>capture the mouse to look around (<kbd>Esc</kbd> releases it)</td></tr>
-    <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows</td><td>move / strafe; when driving <kbd>A</kbd> <kbd>D</kbd> steer and <kbd>S</kbd> brakes</td></tr>
+    <tr><td>Right-click</td><td>mouse look on / off (off by default: keyboard only)</td></tr>
+    <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>↑</kbd><kbd>↓</kbd></td><td>move / strafe; when driving <kbd>A</kbd> <kbd>D</kbd> steer and <kbd>S</kbd> brakes</td></tr>
+    <tr><td><kbd>←</kbd><kbd>→</kbd> or <kbd>Q</kbd><kbd>E</kbd></td><td>turn left / right</td></tr>
+    <tr><td><kbd>PgUp</kbd><kbd>PgDn</kbd> or <kbd>R</kbd><kbd>V</kbd></td><td>look up / down · <kbd>Home</kbd> level the view</td></tr>
     <tr><td>Left stick</td><td>move (on-screen, touch or mouse drag; gamepad left stick)</td></tr>
     <tr><td>Right stick</td><td>look around (on-screen or gamepad right stick)</td></tr>
     <tr><td><kbd>1</kbd>…<kbd>8</kbd></td><td>Walk, Run, drive at 25, 50, 75, 100, 125, 150 km/h</td></tr>

@@ -7,22 +7,25 @@ export class Minimap {
     const M = 300;
     this.x0 = AREA.xmin - M; this.y1 = AREA.ymax + M;
     this.W = AREA.xmax - AREA.xmin + 2 * M; this.H = AREA.ymax - AREA.ymin + 2 * M;
-    this.scale = 2048 / Math.max(this.W, this.H);          // px per metre
+    this.scale = 4096 / Math.max(this.W, this.H);          // px per metre (~1.1 m per pixel)
     const map = document.createElement('canvas');
     map.width = Math.ceil(this.W * this.scale); map.height = Math.ceil(this.H * this.scale);
     this.map = map;
     const c = map.getContext('2d');
     const X = (x) => (x - this.x0) * this.scale, Y = (y) => (this.y1 - y) * this.scale;
-    // terrain: sea / land / elevation tint
-    const img = c.createImageData(map.width, map.height);
-    for (let py = 0; py < map.height; py++) for (let px = 0; px < map.width; px++) {
-      const x = this.x0 + px / this.scale, y = this.y1 - py / this.scale;
-      const h = T.heightAt(x, y), k = (py * map.width + px) * 4;
+    // terrain: sea / land / elevation tint (computed at 1/4 resolution, then scaled up)
+    const bg = document.createElement('canvas');
+    bg.width = Math.ceil(map.width / 4); bg.height = Math.ceil(map.height / 4);
+    const img = bg.getContext('2d').createImageData(bg.width, bg.height);
+    for (let py = 0; py < bg.height; py++) for (let px = 0; px < bg.width; px++) {
+      const x = this.x0 + px * 4 / this.scale, y = this.y1 - py * 4 / this.scale;
+      const h = T.heightAt(x, y), k = (py * bg.width + px) * 4;
       if (h < 0.05) { const d = Math.min(1, -h / 15); img.data[k] = 70 - 40 * d; img.data[k + 1] = 140 - 60 * d; img.data[k + 2] = 165 - 40 * d; }
       else { const e = Math.min(1, h / 250); img.data[k] = 196 - 60 * e; img.data[k + 1] = 196 - 40 * e; img.data[k + 2] = 176 - 70 * e; }
       img.data[k + 3] = 255;
     }
-    c.putImageData(img, 0, 0);
+    bg.getContext('2d').putImageData(img, 0, 0);
+    c.imageSmoothingEnabled = true; c.drawImage(bg, 0, 0, map.width, map.height);
     const poly = (ring, fill) => { c.beginPath(); ring.forEach(([x, y], i) => i ? c.lineTo(X(x), Y(y)) : c.moveTo(X(x), Y(y))); c.closePath(); c.fillStyle = fill; c.fill(); };
     for (const a of osm.areas) {
       const t = a.tags;
@@ -36,12 +39,12 @@ export class Minimap {
       c.beginPath();
       w.S.forEach((p, i) => i ? c.lineTo(X(p.x), Y(p.y)) : c.moveTo(X(p.x), Y(p.y)));
       c.lineCap = 'round'; c.lineJoin = 'round';
-      if (w.rail) { c.strokeStyle = '#555'; c.lineWidth = 2; c.setLineDash([6, 4]); }
-      else { c.strokeStyle = w.rank >= 4 ? '#f6d68a' : w.rank >= 2 ? '#ffffff' : '#efe8dc'; c.lineWidth = Math.max(1, w.w * this.scale * 1.1); c.setLineDash([]); }
+      if (w.rail) { c.strokeStyle = '#555'; c.lineWidth = 3; c.setLineDash([9, 6]); }
+      else { c.strokeStyle = w.rank >= 4 ? '#f6d68a' : w.rank >= 2 ? '#ffffff' : w.tunnel === 'passage' ? '#e9d2a6' : '#f4efe6'; c.lineWidth = Math.max(2, w.w * this.scale); c.setLineDash([]); }
       c.stroke();
     }
     c.setLineDash([]);
-    this.zoom = 1.6;
+    this.zoom = 0.8;
     this.northUp = false;
     this.bigOpen = false;
   }

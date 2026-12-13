@@ -139,6 +139,22 @@ export class Terrain {
       if (w > this.wgt[k]) { this.wgt[k] = w; this.tgt[k] = hp; }
     }
   }
+  // Guarantee: no terrain vertex that can shape a triangle under the road strip stays above the
+  // road surface. Only lowers terrain (min), so it is safe for bridges and overlapping roads.
+  carveSegment(ax, ay, ha, bx, by, hb, hw, below = 0.15, reach = 1.45) {
+    const c = this.c, R = hw + reach * c;
+    const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - R - this.x0) / c)), i1 = Math.min(this.nx - 1, Math.ceil((Math.max(ax, bx) + R - this.x0) / c));
+    const j0 = Math.max(0, Math.floor((Math.min(ay, by) - R - this.y0) / c)), j1 = Math.min(this.ny - 1, Math.ceil((Math.max(ay, by) + R - this.y0) / c));
+    const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const x = this.gx(i), y = this.gy(j);
+      let t = ((x - ax) * dx + (y - ay) * dy) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const px = ax + dx * t - x, py = ay + dy * t - y;
+      if (px * px + py * py > R * R) continue;
+      const k = this.idx(i, j), lim = ha + (hb - ha) * t - below;
+      if (this.h[k] > lim) this.h[k] = lim;
+    }
+  }
   applyStamps() {
     for (let k = 0; k < this.h.length; k++) {
       const w = Math.min(1, this.wgt[k]);
@@ -192,10 +208,19 @@ export class Terrain {
     const o = out.getContext('2d');
     o.filter = 'blur(1.2px)'; o.drawImage(cv, 0, 0);
     this.splatCanvas = out;
+    this.splatData = o.getImageData(0, 0, size, size).data; this.splatSize = size;
     const tex = new THREE.CanvasTexture(out);
     tex.flipY = false; tex.colorSpace = THREE.NoColorSpace; tex.anisotropy = 8;
     tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
     return tex;
+  }
+
+  // landcover at a point: [sand, grass, paving] 0..255 (the rest is woodland / scrub)
+  coverAt(x, y) {
+    const S = this.splatSize, W = this.x1 - this.x0, H = this.y1 - this.y0;
+    const px = Math.max(0, Math.min(S - 1, Math.floor((x - this.x0) / W * S))), py = Math.max(0, Math.min(S - 1, Math.floor((this.y1 - y) / H * S)));
+    const k = (py * S + px) * 4, d = this.splatData;
+    return [d[k], d[k + 1], d[k + 2]];
   }
 
   // sea depth texture for the water shader (r = depth/24)
@@ -275,8 +300,8 @@ W *= 1.0 - wR;
 float tot = max(0.001, W.x + W.y + W.z + W.w + wR);
 W /= tot; wR /= tot;
 float under = smoothstep(0.3, -1.5, vWPos.y);
-vec3 cS = tri(tSand, vWPos.xz, ${f(S.sand)}), cG = tri(tGrass, vWPos.xz, ${f(S.grass)}) * vec3(0.86, 1.0, 0.8), cP = tri(tPave, vWPos.xz, ${f(S.sidewalk)});
-vec3 cF = tri(tForest, vWPos.xz, ${f(S.forest)}) * vec3(0.72, 0.84, 0.66), cR = tri(tRock, vWPos.xz, ${f(S.rock)});
+vec3 cS = tri(tSand, vWPos.xz, ${f(S.sand)}), cG = tri(tGrass, vWPos.xz, ${f(S.grass)}) * vec3(0.78, 0.96, 0.7), cP = tri(tPave, vWPos.xz, ${f(S.sidewalk)});
+vec3 cF = tri(tForest, vWPos.xz, ${f(S.forest)}) * vec3(0.56, 0.74, 0.5), cR = tri(tRock, vWPos.xz, ${f(S.rock)});
 // height-based blending: surfaces meet with crisp, natural borders instead of a muddy mix
 vec3 L3 = vec3(0.333);
 float hS = W.x + dot(cS, L3) * 0.5, hG = W.y + dot(cG, L3) * 0.5, hP = W.z + dot(cP, L3) * 0.5, hF = W.w + dot(cF, L3) * 0.5, hR = wR + dot(cR, L3) * 0.5;

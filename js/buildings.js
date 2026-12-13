@@ -79,11 +79,14 @@ export function prepareBuildings(osm, T) {
     }
     const modern = MODERN.includes(v);
     const rect = rectInfo(ring);
-    let roof = 'flat';
+    // Loano from above: almost all roofs are terracotta, hipped; flat terraces on sheds, shops,
+    // big boxes and some modern blocks
     const rs = t['roof:shape'], rm = t['roof:material'] || '';
-    if (rs && rs !== 'flat' && rect) roof = 'hip';
-    else if (!rs && rect && !modern && levels <= 7 && area < 1500) roof = 'hip';
-    let roofMat = /slate/.test(rm) ? 'roofSlate' : /tile/.test(rm) ? 'roofTiles' : (hash(a.id + 'r') < 0.35 ? 'roofSlate' : 'roofTiles');
+    const flatType = /^(industrial|warehouse|retail|commercial|supermarket|garage|garages|parking|school|hospital|sports_hall|sports_centre|service|transformer_tower|kiosk|toilets)$/.test(type);
+    let roof;
+    if (rs === 'flat' || (!rs && (flatType || area > 2500 || (levels <= 1 && area < 60) || (modern && hash(a.id + 'f') < 0.3)))) roof = 'flat';
+    else roof = rect ? 'hip' : 'inset';
+    let roofMat = /slate/.test(rm) ? 'roofSlate' : /tile/.test(rm) ? 'roofTiles' : (hash(a.id + 'r') < 0.12 ? 'roofSlate' : 'roofTiles');
     // pad height: mean natural terrain under the footprint
     const c = centroid(ring);
     let s = T.baseAt(c[0], c[1]), n = 1;
@@ -125,6 +128,7 @@ export function buildBuildingMeshes(list, T) {
     for (const h of holes) wallRing(h);
 
     if (b.roof === 'hip' && b.rect) addHipRoof(B.get(c[0], c[1], b.roofMat), B.get(c[0], c[1], 'walls'), b, top, pitch);
+    else if (b.roof === 'inset' && !holes.length && addInsetRoof(B.get(c[0], c[1], b.roofMat), ring, top, pitch, b.area)) { /* done */ }
     else {
       const R = B.get(c[0], c[1], 'roofFlat');
       const pts = ring.concat(...holes);
@@ -143,6 +147,65 @@ export function buildBuildingMeshes(list, T) {
     }
   }
   return B;
+}
+
+// Hipped roof for any footprint: the eaves ring is offset inwards (a straight-skeleton
+// approximation) to a raised ridge ring; the small top that remains is tiled too.
+function offsetRing(r, d) {
+  const n = r.length, out = [];
+  for (let i = 0; i < n; i++) {
+    const p = r[(i - 1 + n) % n], c = r[i], q = r[(i + 1) % n];
+    let ax = c[0] - p[0], ay = c[1] - p[1], bx = q[0] - c[0], by = q[1] - c[1];
+    const la = Math.hypot(ax, ay) || 1, lb = Math.hypot(bx, by) || 1;
+    const n1x = -ay / la, n1y = ax / la, n2x = -by / lb, n2y = bx / lb;      // inward (left) normals
+    let mx = n1x + n2x, my = n1y + n2y; const ml = Math.hypot(mx, my) || 1; mx /= ml; my /= ml;
+    const cos = Math.max(0.35, mx * n2x + my * n2y);
+    out.push([c[0] + mx * d / cos, c[1] + my * d / cos]);
+  }
+  return out;
+}
+function ringOk(outer, inner, areaMin) {
+  const n = outer.length;
+  if (signedArea(inner) < areaMin) return false;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const ox = outer[j][0] - outer[i][0], oy = outer[j][1] - outer[i][1];
+    const ix = inner[j][0] - inner[i][0], iy = inner[j][1] - inner[i][1];
+    if (ox * ix + oy * iy <= 0) return false;                     // an edge flipped: offset too deep
+  }
+  if (n <= 40) for (let i = 0; i < n; i++) for (let k = i + 2; k < n; k++) {   // self-intersection
+    if (i === 0 && k === n - 1) continue;
+    const a = inner[i], b = inner[(i + 1) % n], c = inner[k], d = inner[(k + 1) % n];
+    const o = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
+    if (o(a, b, c) !== o(a, b, d) && o(c, d, a) !== o(c, d, b)) return false;
+  }
+  return true;
+}
+function addInsetRoof(R, ring, top, pitch, area) {
+  if (ring.length > 80) return false;
+  let per = 0; for (let i = 0; i < ring.length; i++) { const q = ring[(i + 1) % ring.length]; per += Math.hypot(q[0] - ring[i][0], q[1] - ring[i][1]); }
+  let d = Math.min(3.6, 2 * area / per * 0.8), inner = null;
+  for (let k = 0; k < 4 && !inner; k++, d *= 0.6) {
+    const cand = offsetRing(ring, d);
+    if (ringOk(ring, cand, area * 0.04)) inner = cand;
+  }
+  if (!inner || d < 0.6) return false;
+  d /= 0.6;
+  const ov = 0.4, eaves = offsetRing(ring, -ov);
+  const yE = top - ov * pitch, yR = top + d * pitch, sl = Math.sqrt(1 + pitch * pitch);
+  const n = ring.length;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    let tx = ring[j][0] - ring[i][0], ty = ring[j][1] - ring[i][1]; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+    const u = (p) => p[0] * tx + p[1] * ty;
+    const a = R.vert(eaves[i][0], yE, -eaves[i][1], u(eaves[i]), 0), b = R.vert(eaves[j][0], yE, -eaves[j][1], u(eaves[j]), 0);
+    const c = R.vert(inner[j][0], yR, -inner[j][1], u(inner[j]), (d + ov) * sl), e = R.vert(inner[i][0], yR, -inner[i][1], u(inner[i]), (d + ov) * sl);
+    R.quad(a, b, c, e);
+  }
+  const base = R.n;
+  for (const p of inner) R.vert(p[0], yR, -p[1], p[0], p[1]);
+  for (const t of triangulate(inner)) R.tri(base + t[0], base + t[1], base + t[2]);
+  return true;
 }
 
 function addHipRoof(R, Wb, b, top, pitch) {

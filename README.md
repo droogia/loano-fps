@@ -4,15 +4,18 @@ First-person 3D walk (and drive) through **Loano** (SV, Liguria) in the browser:
 
 **Live:** https://droogia.github.io/loano-fps/
 
-Version **v0.1**: base structure, meaning rendering and navigation. Gamification comes next.
+Version **v0.2**: base structure, meaning rendering and navigation. Gamification comes next.
 
 ## What you get
 
 - **Real map.** Every street, footpath, building, beach, park, wood, pier and the railway comes from OpenStreetMap, projected in metres, so all proportions are true.
-- **Real terrain.** The elevation model is INGV's TINITALY 10 m DEM, bundled in `data/dem.png` (the free 30 m AWS terrain tiles are the fallback). It is cut and filled where roads and buildings sit. Roads are level across their width and smoothed along their length, junctions share one height, and embankments blend back into the hillside. Footpaths become small walled terraces, like Ligurian *crêuze*. Building plots are levelled pads, and tunnels are left out.
+- **Roads never sink into the ground.** After the cut and fill, the terrain is carved so that it can never rise above a road surface. A logarithmic depth buffer keeps road and ground apart at any distance, so roads no longer break up or flicker when you fly.
+- **Real terrain.** The elevation model is INGV's TINITALY 10 m DEM, bundled in `data/dem.png` (the free 30 m AWS terrain tiles are the fallback). It is cut and filled where roads and buildings sit. Roads are level across their width and smoothed along their length, junctions share one height, and embankments blend back into the hillside. Footpaths become small walled terraces, like Ligurian *crêuze*. Junction heights are smoothed across the whole street network, and every junction is a flat plateau. Building plots are levelled pads. Covered passages through buildings (*voltini*) get an arched opening and a vaulted passage you can walk through. Short underpasses dip under the railway, and long tunnels are left out.
 - **Buildings.** Footprints are extruded to the mapped height or number of floors. Where neither is mapped, a plausible height is chosen by building type. Facades use eight Ligurian palettes (ochre, salmon, Ligurian red, pale yellow, orange, pastel pink with trompe-l'oeil frames, plus two modern apartment blocks). They have shutters, cornices, balconies, shop fronts with awnings and arched doors, all with normal and roughness maps over real plaster. Roofs are hipped terracotta or slate, or flat terraces.
 - **Seafront.** Palms along the promenade and boats moored stern-to along the marina piers. Every beach club mapped in OpenStreetMap (`leisure=beach_resort`) gets an entrance gate with its name on a sign, a wooden boardwalk down to the sea, and umbrellas and loungers in the club's colour. Beach outside the clubs is left free, and beaches mapped as *Spiaggia libera* get their own sign.
 - **Realistic rendering.** Physically based materials, a photographic sky with real clouds (HDRI) and image-based lighting, soft sun shadows, filmic tone mapping and bloom. On High quality there is also ambient occlusion. The sea is turquoise in the shallows, with foam at the shoreline. A Dynamic sky mode adds a time-of-day slider instead of the photo sky.
+- **Railway.** Fenced on both sides (you can't cross it except at level crossings and underpasses), with catenary masts and the contact wire.
+- **Roofs as seen from above.** Almost all roofs are hipped terracotta, including irregular footprints. Flat terraces are kept for sheds, shops, big boxes and some modern blocks. Gardens between the houses have trees.
 - **Moving around.** Walk, Run, or drive at 25, 50, 75, 100, 125 or 150 km/h. There is also a fly mode, and you collide with buildings.
 - **Two sets of on-screen sticks** (move and look), working with touch or a mouse. You can also use keyboard and mouse (pointer lock) or a gamepad (two sticks).
 - **Map.** A minimap (heading-up or north-up, with zoom) shows the street name you are on. The full map lets you click to teleport.
@@ -21,8 +24,10 @@ Version **v0.1**: base structure, meaning rendering and navigation. Gamification
 
 | Input | Action |
 |---|---|
-| Click the view | capture the mouse (Esc releases it) |
-| W A S D / arrows | move / strafe; driving: A D steer, S brakes |
+| Right-click | mouse look on / off (off by default: keyboard only) |
+| W A S D, ↑ ↓ | move / strafe; driving: A D steer, S brakes |
+| ← →, Q E | turn left / right |
+| PgUp PgDn, R V | look up / down (Home levels the view) |
 | Left on-screen stick | move |
 | Right on-screen stick | look around |
 | 1 … 8 | Walk, Run, 25, 50, 75, 100, 125, 150 km/h |
@@ -73,4 +78,5 @@ Run it locally through a web server, not as `file://`, for example `python -m ht
 
 ## Version history
 
+- **v0.2**: roads never hidden by the terrain (carving + logarithmic depth); building passages; smoothed junctions; fenced railway with underpasses, masts and wire; collisions in every mode (also flying), never landing inside a building; right-click mouse look; sharper minimap; terracotta hipped roofs on most buildings; garden trees; rock groynes.
 - **v0.1**: base structure, which covers rendering of terrain, roads, buildings, beach, harbour and vegetation, plus navigation (walk, run, six driving speeds, fly), twin sticks, gamepad, minimap and full map; TINITALY 10 m elevation bundled; beach club entrances with name signs.

@@ -1,5 +1,5 @@
 // Loano FPS - configuration
-export const VERSION = 'v0.1';
+export const VERSION = 'v0.2';
 
 // Map area: Loano (SV), Liguria. From Borghetto border to Pietra Ligure border,
 // beach to the first hills.

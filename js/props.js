@@ -154,9 +154,29 @@ export function buildProps(osm, T, roads, buildings, TX, quality, venues = []) {
   const group = new THREE.Group();
   const lists = { palm: [], pine: [], broad: [], olive: [] };
   const dens = quality.treeDensity;
+  // 2 m mask of building footprints: no tree grows inside a house
+  const MX0 = AREA.xmin - 50, MY0 = AREA.ymin - 50, MC = 2;
+  const MW = Math.ceil((AREA.xmax - AREA.xmin + 100) / MC), MH = Math.ceil((AREA.ymax - AREA.ymin + 100) / MC);
+  const bmask = new Uint8Array(MW * MH);
+  for (const b of buildings) {
+    const [x0, y0, x1, y1] = polyBounds(b.ring);
+    for (let j = Math.max(0, Math.floor((y0 - MY0) / MC) - 1); j <= Math.min(MH - 1, Math.ceil((y1 - MY0) / MC) + 1); j++)
+      for (let i = Math.max(0, Math.floor((x0 - MX0) / MC) - 1); i <= Math.min(MW - 1, Math.ceil((x1 - MX0) / MC) + 1); i++) {
+        const x = MX0 + i * MC, y = MY0 + j * MC;
+        // footprint plus a 2 m margin (the cell centre test, dilated by one cell)
+        if (pointInPoly(x, y, b.ring)) for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+          const ii = i + di, jj = j + dj; if (ii >= 0 && jj >= 0 && ii < MW && jj < MH) bmask[jj * MW + ii] = 1;
+        }
+      }
+  }
+  const inBuilding = (x, y) => {
+    const i = Math.round((x - MX0) / MC), j = Math.round((y - MY0) / MC);
+    return i >= 0 && j >= 0 && i < MW && j < MH && bmask[j * MW + i] === 1;
+  };
   const blocked = (x, y) => {
+    if (inBuilding(x, y)) return true;
     const k = T.idx(Math.round((x - T.x0) / T.c), Math.round((y - T.y0) / T.c));
-    return T.wgt[k] > 0.25 || !T.land[k];
+    return T.wgt[k] > 1.0 || !T.land[k];             // road cores (weight > 1) and the sea
   };
   const add = (kind, x, y, s = 1) => {
     lists[kind].push([x, y, T.heightAt(x, y), rnd() * Math.PI * 2, s * (0.8 + rnd() * 0.45)]);
@@ -210,15 +230,18 @@ export function buildProps(osm, T, roads, buildings, TX, quality, venues = []) {
     else if (t.natural === 'scrub') scatter(a, ['broad', 'olive'], 260);
     else if (t.landuse === 'orchard' || t.landuse === 'farmland' || t.landuse === 'meadow') scatter(a, ['olive'], t.landuse === 'orchard' ? 45 : 400);
     else if (/^(park|garden)$/.test(t.leisure || '')) scatter(a, ['broad', 'palm', 'pine'], 220);
+    // private gardens between the houses (the satellite view of Loano is full of them)
+    else if (t.landuse === 'residential') scatter(a, ['broad', 'broad', 'palm', 'olive', 'pine'], 420);
   }
-  // 4. hills outside the mapped area: sparse woodland
-  const nh = Math.floor(30000 * dens);
+  // 4. wooded hills (macchia, pines, olive terraces) wherever the land is not town, beach or field
+  const nh = Math.floor(70000 * dens);
   for (let i = 0; i < nh; i++) {
     const x = T.x0 + rnd() * (T.x1 - T.x0), y = T.y0 + rnd() * (T.y1 - T.y0);
-    if (x > AREA.xmin && x < AREA.xmax && y > AREA.ymin && y < AREA.ymax) continue;
+    const cv = T.coverAt(x, y);
+    if (cv[2] > 60 || cv[0] > 60 || cv[1] > 150) continue;   // town paving, sand, open grass
     if (blocked(x, y)) continue;
     const h = T.heightAt(x, y);
-    if (h < 12) continue;
+    if (h < 8) continue;
     add(rnd() < 0.4 ? 'pine' : rnd() < 0.5 ? 'olive' : 'broad', x, y);
   }
 

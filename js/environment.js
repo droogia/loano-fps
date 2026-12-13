@@ -159,13 +159,16 @@ export function createSea(TX, depthTex, ext, env) {
   const mat = new THREE.ShaderMaterial({
     uniforms, fog: true, transparent: true,
     vertexShader: `
+      #include <common>
       varying vec3 vW;
       #include <fog_pars_vertex>
+      #include <logdepthbuf_pars_vertex>
       void main(){
         vec4 w = modelMatrix * vec4(position, 1.0);
         vW = w.xyz;
         vec4 mvPosition = viewMatrix * w;
         gl_Position = projectionMatrix * mvPosition;
+        #include <logdepthbuf_vertex>
         #include <fog_vertex>
       }`,
     fragmentShader: `
@@ -173,8 +176,10 @@ export function createSea(TX, depthTex, ext, env) {
       uniform vec3 sunDir, sunColor, skyH, skyZ;
       varying vec3 vW;
       #include <fog_pars_fragment>
+      #include <logdepthbuf_pars_fragment>
       vec3 nrm(vec2 p){ return texture2D(nmap, p).xyz * 2.0 - 1.0; }
       void main(){
+        #include <logdepthbuf_fragment>
         vec2 p = vW.xz;
         vec3 n = nrm(p / 41.0 + time * vec2(0.010, 0.006)) + nrm(p / 13.0 + time * vec2(-0.008, 0.012)) * 0.6 + nrm(p / 230.0 + time * vec2(0.002, -0.001)) * 0.8;
         float dist = length(cameraPosition - vW);

@@ -1,7 +1,7 @@
 // Loano FPS - player: walking, running, driving at fixed cruise speeds, flying; collisions
 import * as THREE from 'three';
 import { SPEEDS } from './config.js';
-import { distToSeg } from './geo.js';
+import { distToSeg, pointInPoly, polyBounds } from './geo.js';
 
 const GRID = 24;
 
@@ -22,10 +22,22 @@ class SegGrid {
 }
 
 export class Player {
-  constructor(camera, T, edges, ways, named) {
+  constructor(camera, T, edges, ways, named, passages = [], buildings = []) {
     this.cam = camera; this.T = T;
     this.walls = new SegGrid();
-    for (const e of edges) this.walls.add(e[0], e[1], e[2], e[3], { top: e[4], pad: 1.5 });
+    for (const e of edges) this.walls.add(e[0], e[1], e[2], e[3], { top: e[4], kind: e[5] || 'b', pad: 1.5 });
+    // building passages (voltini): building walls do not block inside them
+    this.pass = new SegGrid();
+    for (const p of passages) this.pass.add(p[0], p[1], p[2], p[3], { hw: p[4], pad: p[4] + 1 });
+    // footprints, for roofs (flying) and for teleports that land inside a building
+    this.bgrid = new Map();
+    for (const b of buildings) {
+      const [x0, y0, x1, y1] = polyBounds(b.ring);
+      const item = { ring: b.ring, top: b.pad + b.levels * 3.2, c: b.c };
+      for (let i = Math.floor(x0 / 40); i <= Math.floor(x1 / 40); i++) for (let j = Math.floor(y0 / 40); j <= Math.floor(y1 / 40); j++) {
+        const k = i + ',' + j; if (!this.bgrid.has(k)) this.bgrid.set(k, []); this.bgrid.get(k).push(item);
+      }
+    }
     // walkable surfaces: every road/path/bridge/pier segment with its height
     this.decks = new SegGrid();
     for (const w of ways) {
@@ -68,16 +80,40 @@ export class Player {
     }
     return name;
   }
+  buildingAt(x, y) {
+    return (this.bgrid.get(Math.floor(x / 40) + ',' + Math.floor(y / 40)) || []).find(b => pointInPoly(x, y, b.ring));
+  }
+  inPassage(x, y) {
+    for (const s of this.pass.near(x, y)) if (distToSeg(x, y, s.ax, s.ay, s.bx, s.by) < s.hw + 0.2) return true;
+    return false;
+  }
   teleport(x, y) {
+    // never land inside a building: step out through its nearest wall
+    const b = this.buildingAt(x, y);
+    if (b) {
+      let best = Infinity, bx = x, by = y;
+      const r = b.ring;
+      for (let i = 0; i < r.length; i++) {
+        const p = r[i], q = r[(i + 1) % r.length];
+        const dx = q[0] - p[0], dy = q[1] - p[1], L2 = dx * dx + dy * dy || 1;
+        const t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / L2));
+        const cx = p[0] + dx * t, cy = p[1] + dy * t, d = Math.hypot(cx - x, cy - y);
+        const L = Math.sqrt(L2);
+        if (d < best) { best = d; bx = cx + dy / L * 1.2; by = cy - dx / L * 1.2; }   // outer rings are CCW: right = outside
+      }
+      x = bx; y = by;
+    }
     this.x = x; this.y = y; this.vel = 0; this.vz = 0;
     this.z = this.ground(x, y);
   }
 
   collide(nx, ny, r) {
+    const passage = this.inPassage(nx, ny);
     for (let it = 0; it < 3; it++) {
       let moved = false;
       for (const e of this.walls.near(nx, ny)) {
         if (this.z > e.top + 0.5) continue;
+        if (passage && e.kind === 'b') continue;
         const dx = e.bx - e.ax, dy = e.by - e.ay, L2 = dx * dx + dy * dy || 1;
         let t = ((nx - e.ax) * dx + (ny - e.ay) * dy) / L2; t = Math.max(0, Math.min(1, t));
         const cx = e.ax + dx * t, cy = e.ay + dy * t;
@@ -97,6 +133,7 @@ export class Player {
   // inp: { fwd, side, turn, lookX, lookY, up, jump, run }
   update(dt, inp) {
     this.yaw -= inp.lookX; this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - inp.lookY));
+    if (inp.recenter) this.pitch = 0;
     const sp = this.spec;
     // yaw 0 looks north (-Z); camera rotation.y = yaw
     const dirX = -Math.sin(this.yaw), dirY = Math.cos(this.yaw);
@@ -108,8 +145,12 @@ export class Player {
       mx = (dirX * inp.fwd * cp + rightX * inp.side) * v * dt;
       my = (dirY * inp.fwd * cp + rightY * inp.side) * v * dt;
       this.z += (Math.sin(this.pitch) * inp.fwd + inp.up) * v * dt;
-      this.z = Math.max(this.z, this.ground(this.x, this.y) + 0.5);
-      this.x += mx; this.y += my;
+      // collide with walls while below the roofs, and land on roofs / ground
+      const n = Math.max(1, Math.ceil(Math.hypot(mx, my) / 0.5));
+      for (let k = 0; k < n; k++) [this.x, this.y] = this.collide(this.x + mx / n, this.y + my / n, 0.8);
+      const b = this.buildingAt(this.x, this.y);
+      const floor = Math.max(this.ground(this.x, this.y), b && !this.inPassage(this.x, this.y) ? b.top + 0.9 : -1e9);
+      this.z = Math.max(this.z, floor + 0.3);
       this.vel = Math.hypot(mx, my) / dt;
     } else if (sp.foot) {
       const target = (inp.run || this.speedIdx === 1 ? SPEEDS[1].kmh : SPEEDS[0].kmh) / 3.6;
@@ -119,7 +160,7 @@ export class Player {
       mx = ix * target * dt; my = iy * target * dt;
       if (il < 0.01) { mx = my = 0; }
       if (inp.jump && this.onGround) { this.vz = 4.6; this.onGround = false; }
-      this.step(mx, my, 0.35, dt);
+      this.step(mx, my, 0.5, dt);
     } else {
       // driving: throttle to the selected cruise speed, steering turns the heading
       const target = sp.kmh / 3.6;
@@ -176,14 +217,23 @@ export class Input {
       this.keys.add(e.code);
       const k = e.code;
       if (/^Digit[1-8]$/.test(k)) this.onSpeed && this.onSpeed(+k.slice(5) - 1);
-      if (k === 'Equal' || k === 'NumpadAdd' || k === 'PageUp') this.onSpeed && this.onSpeed('+');
-      if (k === 'Minus' || k === 'NumpadSubtract' || k === 'PageDown') this.onSpeed && this.onSpeed('-');
+      if (k === 'Equal' || k === 'NumpadAdd') this.onSpeed && this.onSpeed('+');
+      if (k === 'Minus' || k === 'NumpadSubtract') this.onSpeed && this.onSpeed('-');
+      if (k === 'Home') this.recenter = true;
       if (['KeyF', 'KeyM', 'KeyH', 'KeyN', 'Escape', 'KeyT'].includes(k)) this.onAction && this.onAction(k);
-      if (['ArrowUp', 'ArrowDown', 'Space'].includes(k)) e.preventDefault();
+      if (['ArrowUp', 'ArrowDown', 'Space', 'PageUp', 'PageDown', 'Home'].includes(k)) e.preventDefault();
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
-    dom.addEventListener('click', () => { if (!document.pointerLockElement && !matchMedia('(pointer: coarse)').matches) dom.requestPointerLock && dom.requestPointerLock(); });
+    // mouse look is off by default; the right mouse button toggles it (pointer lock)
+    dom.addEventListener('contextmenu', (e) => e.preventDefault());
+    dom.addEventListener('mousedown', (e) => {
+      if (e.button !== 2) return;
+      e.preventDefault();
+      if (document.pointerLockElement === dom) document.exitPointerLock();
+      else if (dom.requestPointerLock) dom.requestPointerLock();
+    });
+    document.addEventListener('pointerlockchange', () => this.onLock && this.onLock(document.pointerLockElement === dom));
     addEventListener('mousemove', (e) => { if (document.pointerLockElement === dom) { this.mouse.dx += e.movementX; this.mouse.dy += e.movementY; } });
     dom.addEventListener('wheel', (e) => { this.onSpeed && this.onSpeed(e.deltaY > 0 ? '-' : '+'); e.preventDefault(); }, { passive: false });
     this.setupStick(ui.stickMove, this.sticks.move);
@@ -214,14 +264,17 @@ export class Input {
     let fwd = kb('KeyW', 'ArrowUp') - kb('KeyS', 'ArrowDown');
     let side = kb('KeyD', 'KeyD') - kb('KeyA', 'KeyA');
     let turn = kb('ArrowRight', 'ArrowRight') - kb('ArrowLeft', 'ArrowLeft');
-    let up = kb('Space', 'KeyE') - kb('KeyC', 'KeyQ');
+    let up = kb('Space', 'Space') - kb('KeyC', 'KeyC');
+    const pitchKeys = kb('PageUp', 'KeyR') - kb('PageDown', 'KeyV');
     let run = k.has('ShiftLeft') || k.has('ShiftRight');
     let jump = k.has('Space');
     const sm = this.sticks.move, sl = this.sticks.look;
     fwd += -sm.y; side += sm.x;
     const curve = (v) => Math.sign(v) * Math.pow(Math.abs(v), 1.6);
     let lookX = this.mouse.dx * 0.0022 * this.sens + curve(sl.x) * 2.6 * dt * this.sens;
-    let lookY = (this.mouse.dy * 0.0022 * this.sens + curve(sl.y) * 1.8 * dt * this.sens) * (this.invertY ? -1 : 1);
+    let lookY = (this.mouse.dy * 0.0022 * this.sens + curve(sl.y) * 1.8 * dt * this.sens) * (this.invertY ? -1 : 1) - pitchKeys * 1.2 * dt;
+    let turnQE = kb('KeyE', 'KeyE') - kb('KeyQ', 'KeyQ');
+    lookX += turnQE * 1.9 * dt;
     this.mouse.dx = this.mouse.dy = 0;
     // gamepad
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
@@ -244,6 +297,7 @@ export class Input {
       this.padPrev = b;
       break;
     }
-    return { fwd: Math.max(-1, Math.min(1, fwd)), side: Math.max(-1, Math.min(1, side)), turn, lookX, lookY, up, jump, run };
+    const recenter = !!this.recenter; this.recenter = false;
+    return { recenter, fwd: Math.max(-1, Math.min(1, fwd)), side: Math.max(-1, Math.min(1, side)), turn, lookX, lookY, up, jump, run };
   }
 }
