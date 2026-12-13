@@ -11,7 +11,7 @@ Version **v0.1**: base structure, meaning rendering and navigation. Gamification
 - **Real map.** Every street, footpath, building, beach, park, wood, pier and the railway comes from OpenStreetMap, projected in metres, so all proportions are true.
 - **Real terrain.** The elevation model is INGV's TINITALY 10 m DEM, bundled in `data/dem.png` (the free 30 m AWS terrain tiles are the fallback). It is cut and filled where roads and buildings sit. Roads are level across their width and smoothed along their length, junctions share one height, and embankments blend back into the hillside. Footpaths become small walled terraces, like Ligurian *crêuze*. Building plots are levelled pads, and tunnels are left out.
 - **Buildings.** Footprints are extruded to the mapped height or number of floors. Where neither is mapped, a plausible height is chosen by building type. Facades use eight Ligurian palettes (ochre, salmon, Ligurian red, pale yellow, orange, pastel pink with trompe-l'oeil frames, plus two modern apartment blocks). They have shutters, cornices, balconies, shop fronts with awnings and arched doors, all with normal and roughness maps over real plaster. Roofs are hipped terracotta or slate, or flat terraces.
-- **Seafront.** Palms along the promenade and boats moored stern-to along the marina piers. Every beach club mapped in OpenStreetMap (`leisure=beach_resort`) gets an entrance gate with its name on a sign, a wooden boardwalk down to the sea, and umbrellas and loungers in the club's colour. Beach outside the clubs is left free (*spiaggia libera*).
+- **Seafront.** Palms along the promenade and boats moored stern-to along the marina piers. Every beach club mapped in OpenStreetMap (`leisure=beach_resort`) gets an entrance gate with its name on a sign, a wooden boardwalk down to the sea, and umbrellas and loungers in the club's colour. Beach outside the clubs is left free, and beaches mapped as *Spiaggia libera* get their own sign.
 - **Realistic rendering.** Physically based materials, a photographic sky with real clouds (HDRI) and image-based lighting, soft sun shadows, filmic tone mapping and bloom. On High quality there is also ambient occlusion. The sea is turquoise in the shallows, with foam at the shoreline. A Dynamic sky mode adds a time-of-day slider instead of the photo sky.
 - **Moving around.** Walk, Run, or drive at 25, 50, 75, 100, 125 or 150 km/h. There is also a fly mode, and you collide with buildings.
 - **Two sets of on-screen sticks** (move and look), working with touch or a mouse. You can also use keyboard and mouse (pointer lock) or a gamepad (two sticks).
@@ -39,7 +39,7 @@ The settings panel (⚙) has sky mode, time of day, quality (Low / Medium / High
 
 ## Map data
 
-On the first run the page downloads the OpenStreetMap data for the area from an Overpass server, then caches it in the browser. To make loading instant and independent of Overpass:
+The OpenStreetMap data for Loano is bundled in `data/loano-osm.json` (exported 2026-12-13), so the game loads it directly. If that file is missing, the page downloads the data for the area from an Overpass server, then caches it in the browser. To refresh the bundled file with newer OpenStreetMap edits:
 
 1. Open the game and wait for it to load.
 2. Open ⚙, then **Export map data**. This saves `loano-osm.json`.

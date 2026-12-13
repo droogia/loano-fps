@@ -258,7 +258,7 @@ export function buildProps(osm, T, roads, buildings, TX, quality, venues = []) {
 
   // ---------------------------------------------------------- beach clubs (stabilimenti balneari)
   const umbrellas = [], loungers = [];
-  const venueRings = venues.filter(v => v.ring);
+  const venueRings = venues.filter(v => v.ring && v.kind === 'club');
   const CLUB = [0x1f5fa8, 0xe8762b, 0x2e8b57, 0xd8343a, 0xf2c230, 0x0f8a9a, 0xf6f1e6, 0x7b4fa0, 0x1b3d6e];
   for (const a of osm.areas) {
     const t = a.tags;

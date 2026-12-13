@@ -11,13 +11,21 @@ export function collectVenues(osm) {
   const out = [];
   const nameOf = (t) => t.name || t['name:it'] || t.operator || '';
   for (const a of osm.areas) if (a.tags.leisure === 'beach_resort')
-    out.push({ id: a.id, name: nameOf(a.tags), ring: a.outer, c: centroid(a.outer), tags: a.tags });
+    out.push({ id: a.id, kind: 'club', name: nameOf(a.tags), ring: a.outer, c: centroid(a.outer), tags: a.tags });
+  // named beaches that are not tagged as clubs: free beaches, or clubs mapped only as natural=beach
+  for (const a of osm.areas) {
+    if (a.tags.leisure === 'beach_resort' || a.tags.natural !== 'beach' || !a.tags.name) continue;
+    const c = centroid(a.outer);
+    if (out.some(v => v.ring && pointInPoly(c[0], c[1], v.ring))) continue;
+    const free = /spiaggia libera|free beach|spiaggia pubblica/i.test(a.tags.name);
+    out.push({ id: a.id, kind: free ? 'free' : 'club', name: a.tags.name, ring: a.outer, c, tags: a.tags });
+  }
   for (const n of osm.venueNodes || []) if (n.p) {
     // a node inside an already mapped club polygon is the same club
     if (out.some(v => v.ring && pointInPoly(n.p[0], n.p[1], v.ring))) continue;
-    out.push({ id: n.id, name: nameOf(n.tags), ring: null, c: n.p, tags: n.tags });
+    out.push({ id: n.id, kind: 'club', name: nameOf(n.tags), ring: null, c: n.p, tags: n.tags });
   }
-  for (const v of out) v.color = CLUB_COLORS[Math.floor(hash('club' + (v.name || v.id)) * CLUB_COLORS.length)];
+  for (const v of out) v.color = v.kind === 'free' ? '#2b6f8f' : CLUB_COLORS[Math.floor(hash('club' + (v.name || v.id)) * CLUB_COLORS.length)];
   return out;
 }
 
@@ -124,8 +132,11 @@ export function buildVenues(venues, T, roads, TX) {
       const sq = [[px - r, py - r], [px + r, py - r], [px + r, py + r], [px - r, py + r]];
       for (let k = 0; k < 4; k++) edges.push([...sq[k], ...sq[(k + 1) % 4], h + 3.5]);
     }
-    if (v.name) {
-      const tex = signTexture(v.name, v.color, v.tags.website ? v.tags.website.replace(/^https?:\/\//, '').replace(/\/$/, '') : 'STABILIMENTO BALNEARE');
+    {
+      const web = v.tags.website ? v.tags.website.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/$/, '') : '';
+      const tex = v.kind === 'free' ? signTexture('Spiaggia libera', v.color, 'FREE BEACH · COMUNE DI LOANO')
+        : v.name ? signTexture(v.name, v.color, web || 'STABILIMENTO BALNEARE')
+        : signTexture('Stabilimento balneare', v.color, '');
       const board = new THREE.Mesh(new THREE.BoxGeometry(2 * half + 0.3, 1.0, 0.1), new THREE.MeshStandardMaterial({ color: v.color, roughness: 0.6 }));
       board.position.y = 3.0; board.castShadow = true;
       const face = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, metalness: 0.05 });
