@@ -37,6 +37,7 @@ export function overpassQuery(b) {
   way["area:highway"](${bb});
   way["waterway"](${bb});
   node["natural"="tree"](${bb});
+  node["leisure"="beach_resort"](${bb});
 );
 out body;
 >;

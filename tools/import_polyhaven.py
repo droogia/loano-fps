@@ -34,6 +34,7 @@ TEX = {
     'stone_tile_wall': ('wall_stone', 'Retaining walls, breakwaters'),
     'sandy_gravel': ('dirt', 'Paths, tracks'),
     'bark_brown_02': ('bark', 'Tree trunks'),
+    'weathered_planks': ('planks', 'Beach boardwalks, beach club entrances'),
 }
 HDRI = ('kloofendal_48d_partly_cloudy_puresky', 'sky.hdr')
 

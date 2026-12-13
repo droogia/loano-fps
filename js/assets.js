@@ -55,6 +55,7 @@ export const TEXTURES = [
   ['forest', 'forest.jpg'], ['forestN', 'forest_n.jpg', { srgb: false }],
   ['rock', 'rock.jpg'], ['rockN', 'rock_n.jpg', { srgb: false }],
   ['bark', 'bark.jpg'],
+  ['planks', 'planks.jpg'], ['planksN', 'planks_n.jpg', { srgb: false }],
   ['rail', 'rail.jpg'],
   ['waterNormals', 'water_normals.jpg', { srgb: false }],
   ['palmFrond', 'palm_frond.png'], ['palmBark', 'palm_bark.jpg'],
@@ -64,10 +65,10 @@ export const TEXTURES = [
 // Real-world size of one texture tile (metres). Photo textures report their size in
 // textures/credits.json; these defaults match the generated fallbacks.
 export const SCALE = { asphalt: 8, paving: 4, sidewalk: 4, concrete: 4, wall: 4, dirt: 8, sand: 6, grass: 5, forest: 8, rock: 8,
-  roofTiles: 4, roofSlate: 4, roofFlat: 6, stucco: 1.8 };
+  roofTiles: 4, roofSlate: 4, roofFlat: 6, stucco: 1.8, planks: 2 };
 const FILE_KEY = { 'asphalt.jpg': 'asphalt', 'paving_stone.jpg': 'paving', 'sidewalk.jpg': 'sidewalk', 'concrete.jpg': 'concrete',
   'wall_stone.jpg': 'wall', 'dirt.jpg': 'dirt', 'sand.jpg': 'sand', 'grass.jpg': 'grass', 'forest.jpg': 'forest', 'rock.jpg': 'rock',
-  'roof_tiles.jpg': 'roofTiles', 'roof_slate.jpg': 'roofSlate', 'roof_flat.jpg': 'roofFlat', 'stucco.jpg': 'stucco' };
+  'roof_tiles.jpg': 'roofTiles', 'roof_slate.jpg': 'roofSlate', 'roof_flat.jpg': 'roofFlat', 'stucco.jpg': 'stucco', 'planks.jpg': 'planks' };
 export let CREDITS = null;
 export async function loadCredits() {
   try {

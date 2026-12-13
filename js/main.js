@@ -14,6 +14,7 @@ import { Terrain, terrainMaterial } from './terrain.js';
 import { prepareBuildings, buildBuildingMeshes, buildingMaterials, collisionEdges } from './buildings.js';
 import { buildRoads, roadMaterials } from './roads.js';
 import { buildProps } from './props.js';
+import { collectVenues, buildVenues } from './venues.js';
 import { Environment, createSea } from './environment.js';
 import { Player, Input } from './player.js';
 import { Minimap } from './minimap.js';
@@ -79,8 +80,11 @@ async function start() {
   const rr = roads.build();
   for (const m of rr.B.meshes(roadMaterials(TX), { cast: false })) scene.add(m);
   status('Planting palms and opening the beach clubs…', 0.82); await tick();
-  const props = buildProps(osm, T, roads, blds, TX, Q);
+  const venues = collectVenues(osm);
+  const props = buildProps(osm, T, roads, blds, TX, Q, venues);
   scene.add(props);
+  const vb = buildVenues(venues, T, roads, TX);
+  scene.add(vb.group);
 
   const env = new Environment(renderer, scene, Q);
   status('Loading the sky…', 0.88);
@@ -106,7 +110,7 @@ async function start() {
 
   // ---------------------------------------------------------- player
   status('Almost there…', 0.92); await tick();
-  const player = new Player(camera, T, collisionEdges(blds), roads.ways, rr.named);
+  const player = new Player(camera, T, collisionEdges(blds).concat(vb.edges), roads.ways, rr.named);
   const ui = { stickMove: $('stick-move'), stickLook: $('stick-look') };
   const input = new Input(renderer.domElement, ui);
   input.sens = settings.sens; input.invertY = settings.invertY;
@@ -219,7 +223,7 @@ async function start() {
   $('settings').onclick = (e) => e.stopPropagation();
   $('data-source').textContent = osmRes.source;
   const c = props.userData.counts;
-  $('stats').textContent = `${blds.length} buildings · ${roads.ways.length} ways · ${c.trees + c.palms} trees · ${c.umbrellas} umbrellas · ${c.boats} boats`;
+  $('stats').textContent = `${blds.length} buildings · ${roads.ways.length} ways · ${c.trees + c.palms} trees · ${c.umbrellas} umbrellas · ${venues.length} beach clubs (${vb.group.userData.signs} signs) · ${c.boats} boats`;
 
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
@@ -254,7 +258,7 @@ async function start() {
     if (fpsT > 1) { $('fps').textContent = Math.round(frames / fpsT) + ' fps'; frames = 0; fpsT = 0; }
     requestAnimationFrame(loop);
   };
-  window.__game = { player, env, renderer, scene, camera, T, composer };   // for debugging
+  window.__game = { player, env, renderer, scene, camera, T, composer, venues };   // for debugging
   loop();
 }
 

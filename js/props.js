@@ -149,7 +149,7 @@ function boatGeometries() {
 }
 
 // ---------------------------------------------------------------- placement
-export function buildProps(osm, T, roads, buildings, TX, quality) {
+export function buildProps(osm, T, roads, buildings, TX, quality, venues = []) {
   seed = 4242;
   const group = new THREE.Group();
   const lists = { palm: [], pine: [], broad: [], olive: [] };
@@ -258,6 +258,7 @@ export function buildProps(osm, T, roads, buildings, TX, quality) {
 
   // ---------------------------------------------------------- beach clubs (stabilimenti balneari)
   const umbrellas = [], loungers = [];
+  const venueRings = venues.filter(v => v.ring);
   const CLUB = [0x1f5fa8, 0xe8762b, 0x2e8b57, 0xd8343a, 0xf2c230, 0x0f8a9a, 0xf6f1e6, 0x7b4fa0, 0x1b3d6e];
   for (const a of osm.areas) {
     const t = a.tags;
@@ -279,11 +280,19 @@ export function buildProps(osm, T, roads, buildings, TX, quality) {
       if (ds < 14) continue;
       const k = T.idx(Math.round((x - T.x0) / T.c), Math.round((y - T.y0) / T.c));
       if (T.wgt[k] > 0.2) continue;
-      // each ~90 m of shore is a different club; some stretches are free beach
-      const club = Math.floor((x * ax + y * ay) / 90);
-      const hc = hash('club' + club);
-      if (hc < 0.15) continue;
-      const col = CLUB[Math.floor(hc * 997) % CLUB.length];
+      // umbrellas belong to the mapped beach club they stand in (its colour); outside every club
+      // it is free beach. With no clubs mapped at all, every ~90 m of shore is an imaginary club.
+      let col;
+      if (venueRings.length) {
+        const v = venueRings.find(v => pointInPoly(x, y, v.ring));
+        if (!v) continue;
+        col = v.color;
+      } else {
+        const club = Math.floor((x * ax + y * ay) / 90);
+        const hc = hash('club' + club);
+        if (hc < 0.15) continue;
+        col = CLUB[Math.floor(hc * 997) % CLUB.length];
+      }
       const h = T.heightAt(x, y);
       const rot = Math.atan2(ax, ay);
       umbrellas.push([x, y, h, rot, col]);

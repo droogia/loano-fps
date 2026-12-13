@@ -182,6 +182,19 @@
    "use": "Tree trunks",
    "license": "CC0-1.0",
    "url": "https://polyhaven.com/a/bark_brown_02"
+  },
+  {
+   "id": "weathered_planks",
+   "name": "Weathered Planks",
+   "authors": [
+    "Dario Barresi",
+    "Dimitrios Savva"
+   ],
+   "file": "planks.jpg",
+   "size_m": 2.0,
+   "use": "Beach boardwalks, beach club entrances",
+   "license": "CC0-1.0",
+   "url": "https://polyhaven.com/a/weathered_planks"
   }
  ],
  "sky": {

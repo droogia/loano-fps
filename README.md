@@ -11,7 +11,7 @@ Version **v0.1**: base structure, meaning rendering and navigation. Gamification
 - **Real map.** Every street, footpath, building, beach, park, wood, pier and the railway comes from OpenStreetMap, projected in metres, so all proportions are true.
 - **Real terrain.** The elevation model is INGV's TINITALY 10 m DEM, bundled in `data/dem.png` (the free 30 m AWS terrain tiles are the fallback). It is cut and filled where roads and buildings sit. Roads are level across their width and smoothed along their length, junctions share one height, and embankments blend back into the hillside. Footpaths become small walled terraces, like Ligurian *crêuze*. Building plots are levelled pads, and tunnels are left out.
 - **Buildings.** Footprints are extruded to the mapped height or number of floors. Where neither is mapped, a plausible height is chosen by building type. Facades use eight Ligurian palettes (ochre, salmon, Ligurian red, pale yellow, orange, pastel pink with trompe-l'oeil frames, plus two modern apartment blocks). They have shutters, cornices, balconies, shop fronts with awnings and arched doors, all with normal and roughness maps over real plaster. Roofs are hipped terracotta or slate, or flat terraces.
-- **Seafront.** Palms along the promenade, beach clubs (rows of umbrellas and loungers, one colour per club), and boats moored stern-to along the marina piers.
+- **Seafront.** Palms along the promenade and boats moored stern-to along the marina piers. Every beach club mapped in OpenStreetMap (`leisure=beach_resort`) gets an entrance gate with its name on a sign, a wooden boardwalk down to the sea, and umbrellas and loungers in the club's colour. Beach outside the clubs is left free (*spiaggia libera*).
 - **Realistic rendering.** Physically based materials, a photographic sky with real clouds (HDRI) and image-based lighting, soft sun shadows, filmic tone mapping and bloom. On High quality there is also ambient occlusion. The sea is turquoise in the shallows, with foam at the shoreline. A Dynamic sky mode adds a time-of-day slider instead of the photo sky.
 - **Moving around.** Walk, Run, or drive at 25, 50, 75, 100, 125 or 150 km/h. There is also a fly mode, and you collide with buildings.
 - **Two sets of on-screen sticks** (move and look), working with touch or a mouse. You can also use keyboard and mouse (pointer lock) or a gamepad (two sticks).
@@ -53,7 +53,7 @@ URL options: `?q=low|medium|high` sets quality, `?refresh` re-downloads the map,
 |---|---|
 | `loano-fps.html` | the game page (UI, styles, import map for three.js) |
 | `index.html` | helper that opens `loano-fps.html` (GitHub Pages entry point) |
-| `js/` | game modules: `main`, `config`, `geo` (projection, OSM parsing, coastline), `data` (OSM, elevation), `terrain` (heightfield, cut & fill, splat), `roads`, `buildings`, `props` (trees, palms, beach clubs, boats), `environment` (sky, sun, sea), `player` (movement, collisions, input), `minimap`, `assets`, `util` |
+| `js/` | game modules: `main`, `config`, `geo` (projection, OSM parsing, coastline), `data` (OSM, elevation), `terrain` (heightfield, cut & fill, splat), `roads`, `buildings`, `props` (trees, palms, umbrellas, boats), `venues` (beach club gates, signs, boardwalks), `environment` (sky, sun, sea), `player` (movement, collisions, input), `minimap`, `assets`, `util` |
 | `textures/` | all textures; `credits.json` lists the photo ones and their real-world size |
 | `tools/gen_textures.py` | generates facades, foliage, water and the fallback textures (`python3 tools/gen_textures.py`) |
 | `tools/import_polyhaven.py` | downloads the CC0 Poly Haven textures and sky into `textures/` |
@@ -73,4 +73,4 @@ Run it locally through a web server, not as `file://`, for example `python -m ht
 
 ## Version history
 
-- **v0.1**: base structure, which covers rendering of terrain, roads, buildings, beach, harbour and vegetation, plus navigation (walk, run, six driving speeds, fly), twin sticks, gamepad, minimap and full map; TINITALY 10 m elevation bundled.
+- **v0.1**: base structure, which covers rendering of terrain, roads, buildings, beach, harbour and vegetation, plus navigation (walk, run, six driving speeds, fly), twin sticks, gamepad, minimap and full map; TINITALY 10 m elevation bundled; beach club entrances with name signs.

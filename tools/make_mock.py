@@ -34,6 +34,13 @@ top = [node(x, coast_y(x) + 55) for x in range(-1500, 1501, 50)]
 bot = [node(x, coast_y(x) + 3) for x in range(1500, -1501, -50)]
 ring = top + bot
 way(ring + [ring[0]], {'natural': 'beach'})
+# beach clubs (stabilimenti balneari) with gaps of free beach, plus one mapped only as a node
+for k, (x0, x1, nm) in enumerate([(-1400, -1250, 'Bagni Marina'), (-1180, -1020, 'Bagni Lido'), (-700, -560, 'Bagni Aurora'),
+                                   (-480, -330, 'Bagni Gabbiano'), (100, 260, 'Bagni Miramare'), (600, 760, 'Bagni Sole e Mare')]):
+    pts = [(x0, coast_y(x0) + 8), (x1, coast_y(x1) + 8), (x1, coast_y(x1) + 54), (x0, coast_y(x0) + 54)]
+    ids = [node(*p) for p in pts]
+    way(ids + [ids[0]], {'leisure': 'beach_resort', 'name': nm})
+node(1050, coast_y(1050) + 40, {'leisure': 'beach_resort', 'name': 'Bagni Sirena'})
 # promenade + seafront road
 prom = [node(x, coast_y(x) + 62) for x in range(-1600, 1601, 40)]
 way(prom, {'highway': 'pedestrian', 'name': 'Passeggiata a mare'})
