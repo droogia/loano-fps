@@ -435,9 +435,11 @@ def render_cell(draw, v, idx, k=0):
     streak = np.roll(streak, 38, 0) * np.clip(fnoise(CH, CW, 1.0, 8, 60, aniso=(0.1, 1)) + 0.4, 0, 1)
     col *= (1 - 0.18 * weather * np.clip(streak * 3, 0, 1))[..., None]
     # normal map from the relief
-    Hs = cv2.GaussianBlur(Hm.astype(np.float32), (0, 0), 1.2)
-    dhdu = (np.roll(Hs, -1, 1) - np.roll(Hs, 1, 1)) / (2 / (RW / 6.0))
-    dhdv = -(np.roll(Hs, -1, 0) - np.roll(Hs, 1, 0)) / (2 / (RH / 3.2))
+    # gentle, band-limited relief: sharp 1-pixel steps make the normals sparkle and crawl
+    # (aliasing) as the camera moves, so the relief is blurred and its slopes are capped
+    Hs = cv2.GaussianBlur(Hm.astype(np.float32), (0, 0), 2.4)
+    dhdu = np.clip((np.roll(Hs, -1, 1) - np.roll(Hs, 1, 1)) / (2 / (RW / 6.0)) * 0.35, -0.6, 0.6)
+    dhdv = np.clip(-(np.roll(Hs, -1, 0) - np.roll(Hs, 1, 0)) / (2 / (RH / 3.2)) * 0.35, -0.6, 0.6)
     n = np.stack([-dhdu, -dhdv, np.ones_like(Hs)], -1)
     n /= np.linalg.norm(n, axis=-1, keepdims=True)
     nr = np.concatenate([(n[..., :2] * 0.5 + 0.5) * 255, out['r'][..., :1]], -1)

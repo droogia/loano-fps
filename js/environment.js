@@ -40,8 +40,8 @@ export class Environment {
     const S = 140;
     Object.assign(this.sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 10, far: 1800 });
     this.sun.shadow.camera.updateProjectionMatrix();
-    this.sun.shadow.bias = -0.0003;
-    this.sun.shadow.normalBias = 0.04;
+    this.sun.shadow.bias = -0.0006;
+    this.sun.shadow.normalBias = 0.12;               // no acne stripes on long flat walls
     scene.add(this.sun, this.sun.target);
     this.hemi = new THREE.HemisphereLight(0xbfd6ff, 0x8a7a60, 0.25);
     scene.add(this.hemi);

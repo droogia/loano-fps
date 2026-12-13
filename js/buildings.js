@@ -100,7 +100,7 @@ export function prepareBuildings(osm, T) {
 }
 
 export function buildBuildingMeshes(list, T) {
-  const B = new ChunkedBuckets({ walls: { fvar: 1, fseed: 1, ftint: 3 } });
+  const B = new ChunkedBuckets({ walls: { fvar: 1, frow: 2, ftint: 3 } });
   const pitch = Math.tan(24 * Math.PI / 180);
   for (const b of list) {
     const { ring, holes, levels, v, pad, c } = b;
@@ -112,7 +112,10 @@ export function buildBuildingMeshes(list, T) {
     // per-building variety: layout seed and a plaster tint (lightness and a slight hue shift)
     const seed = hash(b.id + 's');
     const l = 0.86 + 0.26 * hash(b.id + 'l'), hu = hash(b.id + 'h') - 0.5;
-    const ex = { fvar: v, fseed: seed, ftint: [l * (1 + 0.08 * hu), l * (1 + 0.02 * hu), l * (1 - 0.08 * hu)] };
+    // layout rows are chosen here, per building, as exact integers (a hash in the shader is not
+    // stable across pixels and made neighbouring pixels pick different layouts)
+    const ex = { fvar: v, frow: [Math.floor(seed * 4) % 4, 4 + Math.floor(hash(b.id + 'g') * 4) % 4],
+      ftint: [l * (1 + 0.08 * hu), l * (1 + 0.02 * hu), l * (1 - 0.08 * hu)] };
     let edgeNo = 0;
     const wallRing = (r) => {
       for (let i = 0; i < r.length; i++) {
@@ -272,12 +275,11 @@ export function buildingMaterials(T) {
     sh.uniforms.facadeNR = { value: T.facadesNR };
     sh.uniforms.stuccoN = { value: T.stuccoN };
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float fvar, fseed; attribute vec3 ftint; varying vec2 vFuv; varying float vFvar, vSeed; varying vec3 vTint;')
-      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvFuv = uv; vFvar = fvar; vSeed = fseed; vTint = ftint;');
+      .replace('#include <common>', '#include <common>\nattribute float fvar; attribute vec2 frow; attribute vec3 ftint; varying vec2 vFuv, vRow; varying float vFvar; varying vec3 vTint;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvFuv = uv; vFvar = fvar; vRow = frow; vTint = ftint;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform sampler2D facadeMap, facadeNR, stuccoN; varying vec2 vFuv; varying float vFvar, vSeed; varying vec3 vTint;
-float h1(float x) { return fract(sin(x * 91.7351) * 43758.5453); }
+uniform sampler2D facadeMap, facadeNR, stuccoN; varying vec2 vFuv, vRow; varying float vFvar; varying vec3 vTint;
 mat3 cotFrame(vec3 eye, vec3 N, vec2 uv) {
   vec3 q0 = dFdx(eye), q1 = dFdy(eye); vec2 st0 = dFdx(uv), st1 = dFdy(uv);
   vec3 q1p = cross(q1, N), q0p = cross(N, q0);
@@ -294,21 +296,27 @@ float lv = storey < 0.0 ? 0.02 : fract(storey);
 float lu = fract(vFuv.x * 0.5);
 // atlas: 8 palettes (columns) x 4 upper-floor layouts + 4 ground-floor layouts (rows), one of each per building
 float col = fv;
-float row = ground ? 4.0 + floor(h1(vSeed * 7.31 + 1.3) * 3.999) : floor(h1(vSeed * 13.7 + 0.7) * 3.999);
+float row = floor((ground ? vRow.y : vRow.x) + 0.5);
 vec2 auv = vec2((col + clamp(lu, 0.003, 0.997)) / 8.0, 1.0 - (row + 1.0) / 8.0 + clamp(lv, 0.005, 0.995) / 8.0);
 vec2 g = vFuv * vec2(0.5, 1.0) / 8.0;
 vec4 fc = textureGrad(facadeMap, auv, dFdx(g), dFdy(g));
-vec3 fnr = textureGrad(facadeNR, auv, dFdx(g), dFdy(g)).rgb;
+// normal + roughness read one mip level softer: crisp relief edges alias into crawling dots
+vec3 fnr = textureGrad(facadeNR, auv, dFdx(g) * 2.0, dFdy(g) * 2.0).rgb;
 diffuseColor *= fc;
-diffuseColor.rgb *= mix(vec3(1.0), vTint, smoothstep(0.75, 0.9, fnr.b));   // plaster tint per building
+diffuseColor.rgb *= vTint;                                 // per-building tint (whole facade, no mask)
 `)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.06, 1.0, fnr.b);')
+      .replace('#include <roughnessmap_fragment>', `
+// specular anti-aliasing: the further away (more texels per pixel), the rougher
+float texPerPx = length(fwidth(vFuv));
+float roughnessFactor = max(mix(0.2, 1.0, fnr.b), smoothstep(0.004, 0.04, texPerPx));`)
       .replace('#include <normal_fragment_maps>', `
 vec3 mapN = vec3(fnr.rg * 2.0 - 1.0, 0.0);
-mapN.xy *= 1.4;
+// relief fades out with distance, before it can alias into a crawling pattern
+float nfade = 1.0 - smoothstep(0.006, 0.03, texPerPx);
+mapN.xy *= nfade;
 vec2 det = texture2D(stuccoN, vFuv * vec2(${BAY / 1.8}, ${STOREY / 1.8})).xy * 2.0 - 1.0;
 float plasterMask = smoothstep(0.75, 0.9, fnr.b);          // rough = plaster
-mapN.xy += det * 0.6 * plasterMask;
+mapN.xy += det * 0.35 * plasterMask * (1.0 - smoothstep(0.003, 0.012, texPerPx));
 mapN.z = sqrt(max(0.0, 1.0 - dot(mapN.xy, mapN.xy)));
 normal = normalize(cotFrame(-vViewPosition, normal, vFuv) * mapN);`);
   };
