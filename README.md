@@ -6,6 +6,24 @@ First-person 3D walk (and drive) through **Loano** (SV, Liguria) in the browser:
 
 Version **v0.4**: rendering, navigation and a first game mode (Doom mode).
 
+**Dev version (v0.5-dev):** https://droogia.github.io/loano-fps/dev/loano-fps.html — the work in progress, in `dev/`. It shares `textures/` and `data/` with the stable version, which stays as it is at the Live link above.
+
+## Dev version (v0.5-dev)
+
+The game rethought around seven techniques:
+
+| Technique | What it does in Loano |
+|---|---|
+| Weather simulation | A slow automatic cycle (about 1.5–3.5 minutes per step) of clear sky, clouds, rain, thunderstorms and Ligurian sea fog. Fronts take ~20 s to roll in; rain soaks the streets, which then dry in the sun and wind. Wind veers and gusts; clouds drift; storms bring lightning bolts, flashes and thunder that arrives late with distance; rain and wind are heard. Settings ⚙ → Weather fixes one state. |
+| Inverse kinematics | Two-bone IK with a procedural gait: ghouls, crabs, slugs and brutes keep their feet planted on the ground (slopes and steps included) and step when the body has moved on; arms reach and strike towards you. In Doom mode your own arms hold the weapon: both hands follow the grip and fore-end through recoil and bobbing. |
+| Cloth simulation | Verlet cloth moved by the weather's wind: flags at the beach club gates, laundry hanging under the windows of the old blocks, the ghouls' torn shirts and the wraith's shroud. Only the cloths nearest to you are simulated. |
+| Procedural geometry | Cast-iron street lamps along the roads, eave cornices and drainpipes on the old buildings, antennas on flat roofs, benches on the seafront, flagpoles, laundry racks, lightning bolts, rain. |
+| Emissive maps | Windows light up one by one at night and in storms (warm or TV-blue), lamps glow with light pools and fog halos, lava cracks on the brutes, veins on the wraith, glowing spots on the slugs. Night needs the Dynamic sky in Settings. |
+| Volumetric fog | Haze plus low sea fog ray-marched through the sun's shadow map: light shafts between buildings, glow towards the sun, fog that drifts with the wind and clears uphill. |
+| Wet reflections | Rain darkens and polishes every surface, puddles spread as it keeps raining, raindrop ripples; puddles and soaked asphalt mirror buildings and lamps (screen-space reflections). |
+
+Quality scales the heavy parts: **Low** uses analytic fog and no screen-space reflections (the wet look is kept), **Medium** 12 fog steps and 20 reflection steps, **High** 24 and 40 steps and more rain and cloth.
+
 ## What you get
 
 - **Real map.** Every street, footpath, building, beach, park, wood, pier and the railway comes from OpenStreetMap, projected in metres, so all proportions are true.
@@ -68,6 +86,7 @@ URL options: `?q=low|medium|high` sets quality, `?refresh` re-downloads the map,
 | `js/` | game modules: `main`, `config`, `geo` (projection, OSM parsing, coastline), `data` (OSM, elevation), `terrain` (heightfield, cut & fill, splat), `roads`, `buildings`, `props` (trees, palms, umbrellas, boats), `venues` (beach club gates, signs, boardwalks), `environment` (sky, sun, sea), `player` (movement, collisions, input), `minimap`, `shops` (shopfronts and signs), `doom` (Doom mode game logic), `doom_models` (creatures and weapons), `audio` (synthesized sounds), `assets`, `util` |
 | `textures/` | all textures; `credits.json` lists the photo ones and their real-world size |
 | `tools/gen_textures.py` | generates facades, foliage, water and the fallback textures (`python3 tools/gen_textures.py`) |
+| `dev/` | the dev version: `dev/loano-fps.html` and its `dev/js/` modules, including `weather`, `atmosphere` (fog + wet reflections pass), `cloth`, `ik`, `arms`, `procgen` |
 | `tools/import_polyhaven.py` | downloads the CC0 Poly Haven textures and sky into `textures/` |
 | `tools/make_dem.py` | builds `data/dem.png` / `data/dem.json` from TINITALY tile w48540 |
 | `tools/make_mock.py` | writes `data/mock-osm.json`, the offline test map |
@@ -85,6 +104,7 @@ Run it locally through a web server, not as `file://`, for example `python -m ht
 
 ## Version history
 
+- **v0.5-dev** (in `dev/`): weather simulation, inverse kinematics, cloth simulation, procedural town furniture, emissive maps, volumetric fog, wet reflections.
 - **v0.4**: facades no longer shimmer with a dotted pattern when you move; Doom mode: slower creatures spawning farther away and mostly in view, melee wind-up, threat arrows, fewer seagulls, the new wraith boss, creatures and weapons rebuilt with Poly Haven textures.
 - **v0.3**: Doom mode; shopfronts with real names from OpenStreetMap; 64-cell facade atlas with per-building tint; no more getting trapped inside buildings (archway-only crossing in passages, automatic eject, stuck detector, U key).
 - **v0.2**: roads never hidden by the terrain (carving + logarithmic depth); building passages; smoothed junctions; fenced railway with underpasses, masts and wire; collisions in every mode (also flying), never landing inside a building; right-click mouse look; sharper minimap; terracotta hipped roofs on most buildings; garden trees; rock groynes.
