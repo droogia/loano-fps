@@ -78,8 +78,8 @@ export function wetify(mat, k = 1, opts = {}) {
   float pw = smoothstep(cover, cover + 0.06, pud) * step(0.35, wk) * smoothstep(0.35, 0.7, uWet);
   diffuseColor.rgb *= mix(1.0, 0.55, wet);
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.7, pw);
-  roughnessFactor = mix(roughnessFactor, 0.22, wet * 0.8);
-  roughnessFactor = mix(roughnessFactor, 0.02, pw);
+  roughnessFactor = mix(roughnessFactor, 0.25, wet * 0.8);
+  roughnessFactor = mix(roughnessFactor, 0.07, pw);      // not lower: the sun's highlight would overflow
   if (uRain > 0.01) {
     vec2 rp = wxRipples(vWxPos.xz, uTime) * uRain * (pw * 1.0 + wet * 0.25) * flatS * (1.0 - smoothstep(6.0, 25.0, length(vViewPosition)));
     normal = normalize(normal + (viewMatrix * vec4(rp.x, 0.0, rp.y, 0.0)).xyz);

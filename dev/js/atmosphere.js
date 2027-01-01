@@ -45,9 +45,9 @@ export class AtmospherePass extends Pass {
         vec3 worldAt(vec2 uv, out float w){ w = viewW(texture2D(tDepth, uv).x); return (camW * vec4(viewRay(uv) * w, 1.0)).xyz; }
         // optical depth of the two exponential layers along a segment (analytic)
         float layerOD(float d0, float H, float y0, float ry, float L){
-          float a = d0 * exp(-max(y0, -50.0) / H);
+          float a = d0 * exp(clamp(-y0 / H, -80.0, 4.0));
           if (abs(ry) < 1e-4) return a * L;
-          return a * H / ry * (1.0 - exp(-ry * L / H));
+          return a * H / ry * (1.0 - exp(clamp(-ry * L / H, -80.0, 80.0)));
         }
         const float hazeH = 700.0;
         float density(vec3 p){
@@ -65,9 +65,12 @@ export class AtmospherePass extends Pass {
         }
         float phaseHG(float c, float g){ float g2 = g * g; return (1.0 - g2) / (4.0 * 3.14159 * pow(1.0 + g2 - 2.0 * g * c, 1.5)); }
 
+        // half-float overflow (a tiny, very glossy highlight) or a NaN would be smeared into black or
+        // white blocks by the bloom: clean every colour read from the scene
+        vec3 safe(vec3 c){ return (all(greaterThanEqual(c, vec3(0.0))) && all(lessThan(c, vec3(60000.0)))) ? min(c, vec3(2000.0)) : vec3(0.0); }
         void main(){
           vec4 src = texture2D(tColor, vUv);
-          vec3 col = src.rgb;
+          vec3 col = safe(src.rgb);
           float dRaw = texture2D(tDepth, vUv).x;
           bool sky = dRaw >= 0.99999;
           float w; vec3 P = worldAt(vUv, w);
@@ -94,7 +97,7 @@ export class AtmospherePass extends Pass {
               float sceneW = viewW(texture2D(tDepth, suv).x);
               float dz = cs.w - sceneW;
               if (dz > 0.0 && dz < stepL * 2.5 + 0.3) {
-                hitCol = texture2D(tColor, suv).rgb;
+                hitCol = safe(texture2D(tColor, suv).rgb);
                 vec2 e = smoothstep(0.0, 0.08, suv) * smoothstep(1.0, 0.92, suv);
                 float fi = float(i) / float(SSR_STEPS); hit = e.x * e.y * (1.0 - fi * fi);
                 break;
@@ -132,7 +135,7 @@ export class AtmospherePass extends Pass {
           if (rem > 0.0) {
             vec3 o = camPos + rd * marched;
             float od = layerOD(haze, hazeH, o.y, rd.y, rem) + layerOD(low, lowH, max(o.y, 0.0), rd.y, rem);
-            if (sky) od = min(od, 2.5);
+            if (sky) od = mix(od, min(od, 2.5), smoothstep(-0.004, 0.03, rd.y));
             float Tr = exp(-od);
             ins += T * (amb + sunS) * (1.0 - Tr);
             T *= Tr;
@@ -140,7 +143,7 @@ export class AtmospherePass extends Pass {
           col = col * T + ins;
           // lightning lights up everything for an instant
           col += (col * 1.2 + vec3(0.02, 0.025, 0.035)) * uFlash;
-          gl_FragColor = vec4(col, 1.0);
+          gl_FragColor = vec4(safe(col), 1.0);
           gl_FragDepth = dRaw;                 // keep the depth for the effects drawn after the fog (rain, halos)
         }`,
       depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth,
